@@ -30,3 +30,8 @@ application-local.properties
 .DS_Store
 Thumbs.db
 *.log
+
+# H2 files / build logs
+data/
+*.mv.db
+build.log
