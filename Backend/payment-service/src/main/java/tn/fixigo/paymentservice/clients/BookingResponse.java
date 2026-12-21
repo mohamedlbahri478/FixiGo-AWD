@@ -14,6 +14,7 @@ public record BookingResponse(
         String clientId,
         UUID offerId,
         String status,
-        BigDecimal amount
+        BigDecimal amount,
+        UUID professionalId
 ) {
 }

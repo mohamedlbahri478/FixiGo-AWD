@@ -73,8 +73,8 @@ public class PaymentService {
         invoiceService.generateFor(payment);
 
         try {
-            String payload = String.format("{\"event\":\"payment.completed\",\"paymentId\":\"%s\",\"bookingId\":\"%s\",\"clientId\":\"%s\",\"amount\":%s}",
-                    payment.getId(), payment.getBookingId(), payment.getClientId(), payment.getAmount());
+            String payload = String.format("{\"event\":\"payment.completed\",\"paymentId\":\"%s\",\"bookingId\":\"%s\",\"clientId\":\"%s\",\"amount\":%s,\"professionalId\":\"%s\"}",
+                    payment.getId(), payment.getBookingId(), payment.getClientId(), payment.getAmount(), payment.getBookingId() != null && booking.professionalId() != null ? booking.professionalId().toString() : "");
             rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.RK_PAYMENT_COMPLETED, payload);
         } catch (Exception ex) {
             log.warn("RabbitMQ payment.completed publish skipped: {}", ex.getMessage());

@@ -21,6 +21,14 @@ public class GlobalExceptionHandler {
     public static class ConflictException extends RuntimeException {
         public ConflictException(String msg) { super(msg); }
     }
+    public static class ForbiddenException extends RuntimeException {
+        public ForbiddenException(String msg) { super(msg); }
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<Map<String, Object>> handleForbidden(ForbiddenException ex) {
+        return err(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNotFound(NotFoundException ex) {

@@ -99,6 +99,8 @@ services:
       JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
       EUREKA_URL: http://eureka-server:8761/eureka/
       SPRING_RABBITMQ_HOST: rabbitmq
+      KEYCLOAK_ISSUER_URI: http://localhost:8181/realms/FixiGo
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/FixiGo/protocol/openid-connect/certs
     depends_on:
       eureka-server:
         condition: service_started
@@ -117,6 +119,8 @@ services:
       JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
       EUREKA_URL: http://eureka-server:8761/eureka/
       SPRING_RABBITMQ_HOST: rabbitmq
+      KEYCLOAK_ISSUER_URI: http://localhost:8181/realms/FixiGo
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/FixiGo/protocol/openid-connect/certs
     depends_on:
       eureka-server:
         condition: service_started
@@ -136,6 +140,8 @@ services:
       EUREKA_URL: http://eureka-server:8761/eureka/
       MONGO_URI: mongodb://mongodb:27017/fixigo_availability
       SPRING_RABBITMQ_HOST: rabbitmq
+      KEYCLOAK_ISSUER_URI: http://localhost:8181/realms/FixiGo
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/FixiGo/protocol/openid-connect/certs
     depends_on:
       eureka-server:
         condition: service_started
@@ -160,6 +166,8 @@ services:
       DB_PASSWORD: root
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       SPRING_RABBITMQ_HOST: rabbitmq
+      KEYCLOAK_ISSUER_URI: http://localhost:8181/realms/FixiGo
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/FixiGo/protocol/openid-connect/certs
     depends_on:
       eureka-server:
         condition: service_started

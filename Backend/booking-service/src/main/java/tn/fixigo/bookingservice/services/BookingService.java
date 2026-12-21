@@ -46,6 +46,7 @@ public class BookingService {
             throw new BusinessRuleException("L'offre selectionnee n'est pas active");
         }
 
+        // professionalId toujours repris de l'offre (catalogue-service), jamais fourni par le client
         Booking booking = Booking.builder()
                 .clientId(req.clientId())
                 .offerId(offer.id())
@@ -89,6 +90,8 @@ public class BookingService {
     }
 
     public BookingResponse get(UUID id) { return BookingResponse.from(find(id)); }
+
+    public Booking findEntity(UUID id) { return find(id); }
 
     public List<StatusHistoryResponse> history(UUID id) {
         find(id);
@@ -136,6 +139,7 @@ public class BookingService {
             try { availabilityClient.releaseSlot(b.getSlotId()); } catch (Exception ex) { log.warn("Release slot skipped: {}", ex.getMessage()); }
         }
         recordHistory(b, old, BookingStatus.CANCELLED, actor(req, "client"), reason(req, "Reservation annulee"));
+        publish("booking.cancelled", b);
         return BookingResponse.from(b);
     }
 
@@ -148,12 +152,17 @@ public class BookingService {
 
     private void publish(String rk, Booking b) {
         try {
-            String payload = String.format("{\"event\":\"%s\",\"bookingId\":\"%s\",\"clientId\":\"%s\",\"amount\":%s}",
-                    rk, b.getId(), b.getClientId(), b.getAmount());
+            // professionalId + offerTitle inclus pour que availability-service notifie aussi l'artisan concerne
+            String payload = String.format("{\"event\":\"%s\",\"bookingId\":\"%s\",\"clientId\":\"%s\",\"professionalId\":\"%s\",\"offerTitle\":\"%s\",\"amount\":%s}",
+                    rk, b.getId(), b.getClientId(), b.getProfessionalId(), esc(b.getOfferTitle()), b.getAmount());
             rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, rk, payload);
         } catch (Exception ex) {
             log.warn("RabbitMQ {} publish skipped: {}", rk, ex.getMessage());
         }
+    }
+
+    private String esc(String s) {
+        return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     private Booking find(UUID id) {

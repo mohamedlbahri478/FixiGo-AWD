@@ -179,6 +179,46 @@ function ClientHome({ user }) {
   )
 }
 
+// Notifications : messages lisibles (compatible avec les anciens messages stockes en JSON brut)
+const NOTIF_LABELS = {
+  BOOKING_CREATED: 'Réservation créée',
+  BOOKING_ACCEPTED: 'Réservation acceptée',
+  BOOKING_COMPLETED: 'Intervention terminée',
+  BOOKING_CANCELLED: 'Réservation annulée',
+  PAYMENT_COMPLETED: 'Paiement confirmé',
+  PAYMENT_REFUNDED: 'Remboursement effectué'
+}
+const notifLabel = (type) => NOTIF_LABELS[type] || type
+const notifText = (n, artisan = false) => {
+  const raw = n.message || ''
+  if (!raw.trim().startsWith('{')) return raw
+  try {
+    const p = JSON.parse(raw)
+    const ev = p.event || ''
+    const ref = p.bookingId ? 'réservation #' + String(p.bookingId).slice(0, 8) : 'réservation'
+    const money = p.amount != null ? ' (' + p.amount + ' DT)' : ''
+    const who = p.clientId ? ' du client ' + p.clientId : ''
+    if (artisan) {
+      return ({
+        'booking.created': 'Nouvelle demande : ' + ref + who + money + '.',
+        'booking.accepted': 'Intervention acceptée : ' + ref + who + '.',
+        'booking.completed': 'Intervention terminée : ' + ref + who + money + '.',
+        'booking.cancelled': 'Réservation annulée : ' + ref + who + '.',
+        'payment.completed': 'Paiement reçu pour la ' + ref + money + '.',
+        'payment.refunded': 'Remboursement' + money + ' pour la ' + ref + '.'
+      })[ev] || ('Mise à jour de la ' + ref + '.')
+    }
+    return ({
+      'booking.created': 'Votre ' + ref + ' a été enregistrée' + money + '.',
+      'booking.accepted': 'Votre ' + ref + ' a été acceptée par l\'artisan.',
+      'booking.completed': 'L\'intervention de votre ' + ref + ' est terminée. Vous pouvez la payer.',
+      'booking.cancelled': 'Votre ' + ref + ' a été annulée.',
+      'payment.completed': 'Votre paiement pour la ' + ref + money + ' a été confirmé.',
+      'payment.refunded': 'Un remboursement' + money + ' a été effectué pour la ' + ref + '.'
+    })[ev] || ('Mise à jour de votre ' + ref + '.')
+  } catch { return raw }
+}
+const notifDate = (n) => n.createdAt ? new Date(n.createdAt).toLocaleString('fr-FR') : ''
 function ClientSpace({ user }) {
   const [bookings, setBookings] = useState([])
   const [payments, setPayments] = useState([])
@@ -198,7 +238,7 @@ function ClientSpace({ user }) {
         api.get('/api/bookings'),
         api.get('/api/payments'),
         api.get('/api/reviews'),
-        api.get('/api/notifications', { params: { recipientId: user.username } })
+        api.get('/api/notifications')
       ])
       setBookings(b.data)
       setPayments(p.data)
@@ -241,25 +281,6 @@ function ClientSpace({ user }) {
 
   const markRead = async (id) => {
     try { await api.patch('/api/notifications/' + id + '/read'); load() } catch (e) { setMsg({ err: true, text: e.message }) }
-  }
-
-  const notifLabel = (type) => ({
-    BOOKING_CREATED: 'Réservation créée',
-    BOOKING_ACCEPTED: 'Réservation acceptée',
-    BOOKING_COMPLETED: 'Intervention terminée',
-    BOOKING_CANCELLED: 'Réservation annulée',
-    PAYMENT_COMPLETED: 'Paiement confirmé',
-    PAYMENT_REFUNDED: 'Remboursement effectué'
-  }[type] || type)
-
-  const notifText = (n) => {
-    try {
-      const p = JSON.parse(n.message)
-      const parts = []
-      if (p.bookingId) parts.push('réservation #' + String(p.bookingId).slice(0, 8))
-      if (p.amount != null) parts.push(p.amount + ' DT')
-      return parts.join(' — ') || n.message
-    } catch { return n.message }
   }
 
   const submitReview = async (e) => {
@@ -379,11 +400,12 @@ function ClientSpace({ user }) {
         <div className="card">
           <h3>Mes Paiements &amp; Factures PDF ({payments.length})</h3>
           <table>
-            <thead><tr><th>Facture</th><th>Montant</th><th>Statut</th><th>PDF</th></tr></thead>
+            <thead><tr><th>Facture</th><th>Réservation</th><th>Montant</th><th>Statut</th><th>PDF</th></tr></thead>
             <tbody>
               {payments.slice(0, 12).map((p) => (
                 <tr key={p.id}>
                   <td><b>{p.invoiceNumber}</b></td>
+                  <td title={p.bookingId}>#{String(p.bookingId || '').slice(0, 8)}{bookings.some((b) => b.id === p.bookingId) ? '' : ''}</td>
                   <td>{p.amount} DT</td>
                   <td><span className="badge ok">{p.status}</span></td>
                   <td>{p.invoiceId && <button className="btn sm navy" onClick={() => downloadPdf(p.invoiceId)}>Facture PDF</button>}</td>
@@ -526,12 +548,12 @@ function ArtisanSpace({ user }) {
       <div className="stat-grid">
         <div className="stat-card"><div className="label">Interventions</div><div className="val">{bookings.length}</div></div>
         <div className="stat-card"><div className="label">Terminées</div><div className="val">{completed.length}</div></div>
-        <div className="stat-card"><div className="label">Revenus encaisses</div><div className="val">{revenue.toFixed(2)} DT</div></div>
+        <div className="stat-card"><div className="label">Revenus encaissés</div><div className="val">{revenue.toFixed(2)} DT</div></div>
         <div className="stat-card"><div className="label">Notifications</div><div className="val">{notifs.filter((n) => !n.read).length}</div></div>
       </div>
 
       <div className="card section-gap">
-        <h3>Interventions Artisan ({bookings.length})</h3>
+        <h3>Interventions Artisan ({bookings.length}){me && !isAdmin ? ' — ' + me.name : ''}{isAdmin ? ' — vue administrateur (tous les artisans)' : ''}</h3>
         <table>
           <thead><tr><th>Service</th><th>Client</th><th>Adresse</th><th>Montant</th><th>Statut</th><th>Actions</th></tr></thead>
           <tbody>
@@ -598,14 +620,15 @@ function ArtisanSpace({ user }) {
         </div>
 
         <div className="card">
-          <h3>Notifications RabbitMQ ({notifs.length})</h3>
+          <h3>Mes Notifications ({notifs.length}) — {notifs.filter((n) => !n.read).length} non lue(s)</h3>
           {notifs.slice(0, 8).map((n) => (
             <div key={n.id} className="row between" style={{ padding: '8px 0', borderBottom: '1px solid #E2E8F0' }}>
               <div>
-                <span className="badge navy">{n.type}</span> <b>{n.title}</b>
-                <div style={{ fontSize: '0.8rem', color: '#64748B' }}>{n.message}</div>
+                <span className={'badge ' + (n.read ? '' : 'navy')}>{notifLabel(n.type)}</span>{' '}
+                <span style={{ fontSize: '0.86rem', color: '#475569' }}>{notifText(n, true)}</span>
+                {n.createdAt && <span style={{ fontSize: '0.78rem', color: '#94A3B8', marginLeft: 8 }}>{notifDate(n)}</span>}
               </div>
-              {!n.read && <button className="btn sm outline" onClick={() => markRead(n.id)}>Lu</button>}
+              {!n.read && <button className="btn sm outline" onClick={() => markRead(n.id)}>Marquer comme lue</button>}
             </div>
           ))}
         </div>

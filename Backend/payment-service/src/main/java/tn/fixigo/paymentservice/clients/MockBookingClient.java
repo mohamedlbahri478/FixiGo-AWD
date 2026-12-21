@@ -23,6 +23,6 @@ public class MockBookingClient implements BookingLookup {
 
     @Override
     public BookingResponse getBookingById(UUID id) {
-        return new BookingResponse(id, "client-demo", null, "COMPLETED", amount);
+        return new BookingResponse(id, "client-demo", null, "COMPLETED", amount, null);
     }
 }
