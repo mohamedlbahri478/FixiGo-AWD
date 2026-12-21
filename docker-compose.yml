@@ -1,0 +1,171 @@
+name: fixigo-awd
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: fixigo-compose-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: payment_db
+    ports:
+      - "3308:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - fixigo-net
+
+  mongodb:
+    image: mongo:7
+    container_name: fixigo-compose-mongo
+    ports:
+      - "27018:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - fixigo-net
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: fixigo-compose-rabbitmq
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - fixigo-net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.1
+    container_name: fixigo-compose-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8181:8080"
+    volumes:
+      - ./Backend/api-gateway/keycloak:/opt/keycloak/data/import
+    networks:
+      - fixigo-net
+
+  eureka-server:
+    build: ./Backend/eureka-server
+    container_name: fixigo-compose-eureka
+    ports:
+      - "8762:8761"
+    networks:
+      - fixigo-net
+
+  catalogue-service:
+    build: ./Backend/catalogue-service
+    container_name: fixigo-compose-catalogue
+    ports:
+      - "8186:8086"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+    networks:
+      - fixigo-net
+
+  booking-service:
+    build: ./Backend/booking-service
+    container_name: fixigo-compose-booking
+    ports:
+      - "8187:8087"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      - eureka-server
+      - rabbitmq
+    networks:
+      - fixigo-net
+
+  review-service:
+    build: ./Backend/review-service
+    container_name: fixigo-compose-review
+    ports:
+      - "8188:8088"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      - eureka-server
+      - rabbitmq
+    networks:
+      - fixigo-net
+
+  availability-service:
+    build: ./Backend/availability-service
+    container_name: fixigo-compose-availability
+    ports:
+      - "8189:8089"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      MONGO_URI: mongodb://mongodb:27017/fixigo_availability
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      - eureka-server
+      - mongodb
+      - rabbitmq
+    networks:
+      - fixigo-net
+
+  payment-service:
+    build: ./Backend/payment-service
+    container_name: fixigo-compose-payment
+    ports:
+      - "8194:8094"
+    environment:
+      SPRING_PROFILES_ACTIVE: real
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/payment_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: root
+      DB_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      SPRING_RABBITMQ_HOST: rabbitmq
+    depends_on:
+      - eureka-server
+      - mysql
+      - rabbitmq
+    networks:
+      - fixigo-net
+
+  api-gateway:
+    build: ./Backend/api-gateway
+    container_name: fixigo-compose-gateway
+    ports:
+      - "9090:9000"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      KEYCLOAK_ISSUER_URI: http://localhost:8181/realms/FixiGo
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/FixiGo/protocol/openid-connect/certs
+    depends_on:
+      - eureka-server
+      - keycloak
+    networks:
+      - fixigo-net
+
+  frontend:
+    build: ./Frontend
+    container_name: fixigo-compose-frontend
+    ports:
+      - "5174:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - fixigo-net
+
+networks:
+  fixigo-net:
+    driver: bridge
