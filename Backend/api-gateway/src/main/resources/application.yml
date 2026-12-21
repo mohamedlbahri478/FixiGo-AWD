@@ -1,6 +1,12 @@
 spring:
   application:
     name: api-gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/FixiGo}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/FixiGo/protocol/openid-connect/certs}
   cloud:
     gateway:
       server:

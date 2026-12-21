@@ -1,0 +1,90 @@
+{
+  "realm": "FixiGo",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      {
+        "name": "CLIENT",
+        "description": "Client FixiGo"
+      },
+      {
+        "name": "ARTISAN",
+        "description": "Artisan FixiGo"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Administrateur FixiGo"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "fixigo-frontend",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://localhost:9000/*"
+      ],
+      "webOrigins": [
+        "*"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "client1",
+      "enabled": true,
+      "email": "client1@fixigo.tn",
+      "firstName": "Sami",
+      "lastName": "Client",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "client123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "artisan1",
+      "enabled": true,
+      "email": "artisan1@fixigo.tn",
+      "firstName": "Karim",
+      "lastName": "Artisan",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "artisan123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ARTISAN"
+      ]
+    },
+    {
+      "username": "admin1",
+      "enabled": true,
+      "email": "admin1@fixigo.tn",
+      "firstName": "Mohamed",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    }
+  ]
+}
