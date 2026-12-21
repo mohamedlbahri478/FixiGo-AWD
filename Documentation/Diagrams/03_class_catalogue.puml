@@ -1,0 +1,52 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam ClassBorderColor #0B162C
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassHeaderBackgroundColor #0B162C
+skinparam ClassFontColor #0F172A
+skinparam ClassAttributeFontColor #1E293B
+skinparam PackageBorderColor #06B6D4
+skinparam PackageBackgroundColor #F0FDFA
+skinparam SequenceParticipantBackgroundColor #0B162C
+skinparam SequenceParticipantFontColor #FFFFFF
+skinparam SequenceParticipantBorderColor #06B6D4
+skinparam SequenceLifeLineBorderColor #0891B2
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+
+title MS1 — Catalogue Service : Diagramme de Classes
+
+class Category <<Entity>> {
+  - id : UUID
+  - name : String
+  - description : String
+}
+
+class Professional <<Entity>> {
+  - id : UUID
+  - name : String
+  - city : String
+  - status : String
+  - phone : String
+  - email : String
+  - bio : String
+}
+
+class ServiceOffer <<Entity>> {
+  - id : UUID
+  - title : String
+  - price : BigDecimal
+  - durationMinutes : Integer
+  - description : String
+  - active : boolean
+}
+
+Professional "1" -- "0..*" ServiceOffer : propose >
+Category "1" -- "0..*" ServiceOffer : classe >
+@enduml

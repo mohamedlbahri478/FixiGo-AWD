@@ -1,0 +1,89 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+skinparam RectangleBorderColor #0B162C
+skinparam RectangleBackgroundColor #F8FAFC
+
+left to right direction
+title FixiGo — Diagramme de Cas d'Utilisation
+
+actor "Client" as C
+actor "Artisan" as A
+actor "Administrateur" as AD
+
+rectangle "Plateforme FixiGo" {
+  usecase "S'authentifier" as UC_AUTH
+
+  ' Client
+  usecase "Rechercher et filtrer des offres" as UC_SEARCH
+  usecase "Consulter les disponibilités" as UC_DISP
+  usecase "Réserver une prestation" as UC_BOOK
+  usecase "Consulter ses réservations" as UC_C_RES
+  usecase "Annuler une réservation" as UC_CANCEL
+  usecase "Payer une intervention" as UC_PAY
+  usecase "Générer une facture" as UC_GEN_INV
+  usecase "Consulter ses factures" as UC_INV
+  usecase "Télécharger une facture PDF" as UC_PDF
+  usecase "Consulter l'historique des paiements" as UC_PAY_HIST
+  usecase "Publier un avis" as UC_REV
+  usecase "Déposer une réclamation" as UC_COMP
+  usecase "Consulter ses notifications" as UC_NOTIF
+
+  ' Artisan
+  usecase "Gérer ses offres de services" as UC_OFFER
+  usecase "Gérer ses créneaux" as UC_SLOT
+  usecase "Consulter son agenda" as UC_AGENDA
+  usecase "Accepter une intervention" as UC_ACCEPT
+  usecase "Terminer une intervention" as UC_COMPLETE
+  usecase "Consulter ses revenus" as UC_REV_ART
+
+  ' Administrateur
+  usecase "Approuver les artisans" as UC_APP
+  usecase "Gérer les catégories" as UC_CAT
+  usecase "Consulter les transactions" as UC_TRANS
+  usecase "Consulter les statistiques financières" as UC_STATS
+  usecase "Effectuer un remboursement" as UC_REF
+  usecase "Traiter les réclamations" as UC_RES_COMP
+}
+
+C -- UC_AUTH
+C -- UC_SEARCH
+C -- UC_DISP
+C -- UC_BOOK
+C -- UC_C_RES
+C -- UC_CANCEL
+C -- UC_PAY
+C -- UC_INV
+C -- UC_PDF
+C -- UC_PAY_HIST
+C -- UC_REV
+C -- UC_COMP
+C -- UC_NOTIF
+
+A -- UC_AUTH
+A -- UC_OFFER
+A -- UC_SLOT
+A -- UC_AGENDA
+A -- UC_C_RES
+A -- UC_ACCEPT
+A -- UC_COMPLETE
+A -- UC_NOTIF
+A -- UC_REV_ART
+
+AD -- UC_AUTH
+AD -- UC_APP
+AD -- UC_CAT
+AD -- UC_TRANS
+AD -- UC_STATS
+AD -- UC_REF
+AD -- UC_RES_COMP
+
+UC_PAY ..> UC_GEN_INV : <<include>>
+@enduml

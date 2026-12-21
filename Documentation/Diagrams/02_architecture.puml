@@ -1,0 +1,84 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam ClassBorderColor #0B162C
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassHeaderBackgroundColor #0B162C
+skinparam ClassFontColor #0F172A
+skinparam ClassAttributeFontColor #1E293B
+skinparam PackageBorderColor #06B6D4
+skinparam PackageBackgroundColor #F0FDFA
+skinparam SequenceParticipantBackgroundColor #0B162C
+skinparam SequenceParticipantFontColor #FFFFFF
+skinparam SequenceParticipantBorderColor #06B6D4
+skinparam SequenceLifeLineBorderColor #0891B2
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+
+title FixiGo — Architecture Microservices Distribuée (Docker Compose)
+
+actor "Navigateur\n(Client / Artisan / Admin)" as USER
+
+package "Frontend (Port 5174)" {
+  component "React 19 + Vite + Nginx\n(OIDC PKCE S256)" as FE
+}
+
+package "Securite & Decouverte" {
+  component "Keycloak 26.3\nRealm FixiGo (8181)\nCLIENT | ARTISAN | ADMIN" as KC
+  component "Eureka Server\nDiscovery (8762)" as EUR
+}
+
+package "Entree Unique" {
+  component "API Gateway (9090)\nSpring Cloud Gateway WebMVC\nOAuth2 JWT RBAC + Swagger Unifie" as GW
+}
+
+package "Microservices Spring Boot 4 / Cloud 2025" {
+  component "catalogue-service (8186)\nOffers, Categories, Pros" as MS1
+  component "booking-service (8187)\nBookings, History" as MS2
+  component "review-service (8188)\nReviews, Complaints" as MS3
+  component "payment-service (8194)\nPayments, Invoices PDF, Refunds" as MS4
+  component "availability-service (8189)\nSlots, Notifications" as MS5
+}
+
+package "Messaging Asynchrone" {
+  queue "RabbitMQ (5673 / 15673)\nExchange: fixigo.events" as RMQ
+}
+
+package "Persistance Polyglotte" {
+  database "H2 File DBs\n(catalogue, booking, review)" as H2
+  database "MySQL 8 (3308)\npayment_db" as MYSQL
+  database "MongoDB 7 (27018)\nfixigo_availability" as MONGO
+}
+
+USER --> FE : HTTP
+FE --> KC : OIDC Auth (PKCE)
+FE --> GW : REST + Bearer JWT
+GW --> KC : JWKS Validation
+GW --> EUR : Load Balancing (lb://)
+GW --> MS1
+GW --> MS2
+GW --> MS3
+GW --> MS4
+GW --> MS5
+
+MS2 ..> MS1 : OpenFeign (GET offer)
+MS2 ..> MS5 : OpenFeign (block slot)
+MS3 ..> MS2 : OpenFeign (verify COMPLETED)
+MS4 ..> MS2 : OpenFeign (verify booking)
+
+MS2 --> RMQ : booking.created/accepted/completed
+MS4 --> RMQ : payment.completed/refunded
+RMQ --> MS5 : auto notifications
+RMQ --> MS2 : mark paid=true
+
+MS1 --> H2
+MS2 --> H2
+MS3 --> H2
+MS4 --> MYSQL
+MS5 --> MONGO
+@enduml

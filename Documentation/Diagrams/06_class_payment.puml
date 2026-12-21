@@ -1,0 +1,68 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam ClassBorderColor #0B162C
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassHeaderBackgroundColor #0B162C
+skinparam ClassFontColor #0F172A
+skinparam ClassAttributeFontColor #1E293B
+skinparam PackageBorderColor #06B6D4
+skinparam PackageBackgroundColor #F0FDFA
+skinparam SequenceParticipantBackgroundColor #0B162C
+skinparam SequenceParticipantFontColor #FFFFFF
+skinparam SequenceParticipantBorderColor #06B6D4
+skinparam SequenceLifeLineBorderColor #0891B2
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+
+title MS4 — Payment Service (MySQL) : Diagramme de Classes
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FAILED
+}
+
+enum PaymentMethod {
+  CARD_SIMULATED
+  BANK_TRANSFER
+  WALLET
+  CASH
+}
+
+class Payment <<Entity>> {
+  - id : UUID
+  - bookingId : UUID
+  - clientId : String
+  - amount : BigDecimal
+  - status : PaymentStatus
+  - paymentMethod : PaymentMethod
+  - createdAt : LocalDateTime
+}
+
+class Invoice <<Entity>> {
+  - id : UUID
+  - number : String
+  - total : BigDecimal
+  - issuedAt : LocalDateTime
+}
+
+class Refund <<Entity>> {
+  - id : UUID
+  - amount : BigDecimal
+  - reason : String
+  - createdAt : LocalDateTime
+}
+
+Payment "1" -- "0..1" Invoice : genere >
+Payment "1" -- "0..*" Refund : possede >
+Payment --> PaymentStatus
+Payment --> PaymentMethod
+@enduml

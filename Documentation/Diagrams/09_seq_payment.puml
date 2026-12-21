@@ -1,0 +1,51 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam ClassBorderColor #0B162C
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassHeaderBackgroundColor #0B162C
+skinparam ClassFontColor #0F172A
+skinparam ClassAttributeFontColor #1E293B
+skinparam PackageBorderColor #06B6D4
+skinparam PackageBackgroundColor #F0FDFA
+skinparam SequenceParticipantBackgroundColor #0B162C
+skinparam SequenceParticipantFontColor #FFFFFF
+skinparam SequenceParticipantBorderColor #06B6D4
+skinparam SequenceLifeLineBorderColor #0891B2
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+
+title Sequence — Flux de Paiement, Facture PDF & RabbitMQ
+
+actor Client
+participant "API Gateway" as GW
+participant "payment-service" as PAY
+participant "booking-service" as BK
+database "MySQL\npayment_db" as DB
+queue "RabbitMQ\n(fixigo.events)" as RMQ
+participant "availability-service" as AV
+
+Client -> GW : POST /api/payments {bookingId, amount, CARD_SIMULATED}
+GW -> PAY : Forward (Bearer JWT valide)
+PAY -> BK : OpenFeign GET /api/bookings/{bookingId}
+BK --> PAY : BookingResponse (status=COMPLETED, amount, paid=false)
+PAY -> PAY : Verifier COMPLETED + montant exact + non paye
+PAY -> DB : INSERT Payment + Invoice (INV-xxxx)
+PAY -> RMQ : Publier event payment.completed
+PAY --> GW : 201 Created (PaymentResponse + invoiceId)
+GW --> Client : 201 Created
+
+par Consommation asynchrone
+  RMQ -> BK : Consommer payment.completed -> booking.paid = true
+  RMQ -> AV : Consommer payment.completed -> Notification MongoDB
+end
+
+Client -> GW : GET /api/invoices/{invoiceId}/pdf
+GW -> PAY : Generer PDF (OpenPDF)
+PAY --> Client : 200 OK (application/pdf)
+@enduml

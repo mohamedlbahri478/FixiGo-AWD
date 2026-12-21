@@ -1,0 +1,55 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam ClassBorderColor #0B162C
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassHeaderBackgroundColor #0B162C
+skinparam ClassFontColor #0F172A
+skinparam ClassAttributeFontColor #1E293B
+skinparam PackageBorderColor #06B6D4
+skinparam PackageBackgroundColor #F0FDFA
+skinparam SequenceParticipantBackgroundColor #0B162C
+skinparam SequenceParticipantFontColor #FFFFFF
+skinparam SequenceParticipantBorderColor #06B6D4
+skinparam SequenceLifeLineBorderColor #0891B2
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+
+title MS3 — Review Service : Diagramme de Classes
+
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+class Review <<Entity>> {
+  - id : UUID
+  - bookingId : UUID
+  - clientId : String
+  - professionalId : UUID
+  - rating : Integer
+  - comment : String
+  - createdAt : Instant
+}
+
+class Complaint <<Entity>> {
+  - id : UUID
+  - bookingId : UUID
+  - clientId : String
+  - subject : String
+  - description : String
+  - status : ComplaintStatus
+  - resolutionNote : String
+  - createdAt : Instant
+  - updatedAt : Instant
+}
+
+Complaint --> ComplaintStatus
+@enduml

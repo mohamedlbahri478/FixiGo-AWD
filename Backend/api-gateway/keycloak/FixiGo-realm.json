@@ -4,18 +4,9 @@
   "sslRequired": "none",
   "roles": {
     "realm": [
-      {
-        "name": "CLIENT",
-        "description": "Client FixiGo"
-      },
-      {
-        "name": "ARTISAN",
-        "description": "Artisan FixiGo"
-      },
-      {
-        "name": "ADMIN",
-        "description": "Administrateur FixiGo"
-      }
+      { "name": "CLIENT", "description": "Client FixiGo" },
+      { "name": "ARTISAN", "description": "Artisan FixiGo" },
+      { "name": "ADMIN", "description": "Administrateur FixiGo" }
     ]
   },
   "clients": [
@@ -27,11 +18,17 @@
       "standardFlowEnabled": true,
       "redirectUris": [
         "http://localhost:5173/*",
-        "http://localhost:9000/*"
+        "http://localhost:5174/*",
+        "http://localhost:9000/*",
+        "http://localhost:9090/*"
       ],
       "webOrigins": [
         "*"
-      ]
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "+",
+        "pkce.code.challenge.method": "S256"
+      }
     }
   ],
   "users": [
@@ -41,16 +38,8 @@
       "email": "client1@fixigo.tn",
       "firstName": "Sami",
       "lastName": "Client",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "client123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "CLIENT"
-      ]
+      "credentials": [{ "type": "password", "value": "client123", "temporary": false }],
+      "realmRoles": ["CLIENT"]
     },
     {
       "username": "artisan1",
@@ -58,16 +47,8 @@
       "email": "artisan1@fixigo.tn",
       "firstName": "Karim",
       "lastName": "Artisan",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "artisan123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "ARTISAN"
-      ]
+      "credentials": [{ "type": "password", "value": "artisan123", "temporary": false }],
+      "realmRoles": ["ARTISAN"]
     },
     {
       "username": "admin1",
@@ -75,16 +56,8 @@
       "email": "admin1@fixigo.tn",
       "firstName": "Mohamed",
       "lastName": "Admin",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "admin123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "ADMIN"
-      ]
+      "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
+      "realmRoles": ["ADMIN"]
     }
   ]
 }

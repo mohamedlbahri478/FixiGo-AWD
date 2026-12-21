@@ -13,7 +13,8 @@ services:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -26,7 +27,8 @@ services:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -40,7 +42,8 @@ services:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -51,10 +54,12 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      JAVA_OPTS_APPEND: "-Xmx384m -Xms192m"
     ports:
       - "8181:8080"
     volumes:
       - ./Backend/api-gateway/keycloak:/opt/keycloak/data/import
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -63,6 +68,9 @@ services:
     container_name: fixigo-compose-eureka
     ports:
       - "8762:8761"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -72,9 +80,11 @@ services:
     ports:
       - "8186:8086"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
     depends_on:
       - eureka-server
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -84,11 +94,15 @@ services:
     ports:
       - "8187:8087"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
       EUREKA_URL: http://eureka-server:8761/eureka/
       SPRING_RABBITMQ_HOST: rabbitmq
     depends_on:
-      - eureka-server
-      - rabbitmq
+      eureka-server:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -98,11 +112,15 @@ services:
     ports:
       - "8188:8088"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
       EUREKA_URL: http://eureka-server:8761/eureka/
       SPRING_RABBITMQ_HOST: rabbitmq
     depends_on:
-      - eureka-server
-      - rabbitmq
+      eureka-server:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -112,13 +130,18 @@ services:
     ports:
       - "8189:8089"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
       EUREKA_URL: http://eureka-server:8761/eureka/
       MONGO_URI: mongodb://mongodb:27017/fixigo_availability
       SPRING_RABBITMQ_HOST: rabbitmq
     depends_on:
-      - eureka-server
-      - mongodb
-      - rabbitmq
+      eureka-server:
+        condition: service_started
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -128,6 +151,7 @@ services:
     ports:
       - "8194:8094"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
       SPRING_PROFILES_ACTIVE: real
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/payment_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
       SPRING_DATASOURCE_USERNAME: root
@@ -135,9 +159,13 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       SPRING_RABBITMQ_HOST: rabbitmq
     depends_on:
-      - eureka-server
-      - mysql
-      - rabbitmq
+      eureka-server:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
     networks:
       - fixigo-net
 
@@ -147,22 +175,29 @@ services:
     ports:
       - "9090:9000"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
       EUREKA_URL: http://eureka-server:8761/eureka/
       KEYCLOAK_ISSUER_URI: http://localhost:8181/realms/FixiGo
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/FixiGo/protocol/openid-connect/certs
     depends_on:
       - eureka-server
       - keycloak
+    restart: unless-stopped
     networks:
       - fixigo-net
 
   frontend:
-    build: ./Frontend
+    build:
+      context: ./Frontend
+      args:
+        VITE_GATEWAY_URL: http://localhost:9090
+        VITE_KEYCLOAK_BASE_URL: http://localhost:8181
     container_name: fixigo-compose-frontend
     ports:
       - "5174:80"
     depends_on:
       - api-gateway
+    restart: unless-stopped
     networks:
       - fixigo-net
 

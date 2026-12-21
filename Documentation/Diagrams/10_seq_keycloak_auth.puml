@@ -1,0 +1,52 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam ClassBorderColor #0B162C
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassHeaderBackgroundColor #0B162C
+skinparam ClassFontColor #0F172A
+skinparam ClassAttributeFontColor #1E293B
+skinparam PackageBorderColor #06B6D4
+skinparam PackageBackgroundColor #F0FDFA
+skinparam SequenceParticipantBackgroundColor #0B162C
+skinparam SequenceParticipantFontColor #FFFFFF
+skinparam SequenceParticipantBorderColor #06B6D4
+skinparam SequenceLifeLineBorderColor #0891B2
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+
+title Sequence — Authentification Keycloak (OIDC PKCE S256) & RBAC
+
+actor Utilisateur
+participant "Frontend React\n(5174)" as FE
+participant "Keycloak 26\nRealm FixiGo (8181)" as KC
+participant "API Gateway\n(9090)" as GW
+participant "Microservice" as MS
+
+Utilisateur -> FE : Clic "Connexion Keycloak"
+FE -> FE : Generer code_verifier + code_challenge (SHA-256)
+FE -> KC : Redirect /protocol/openid-connect/auth\n(response_type=code, PKCE S256)
+KC --> Utilisateur : Page de connexion Keycloak
+Utilisateur -> KC : Identifiants (client1 / artisan1 / admin1)
+KC --> FE : Redirect /?code=AUTH_CODE&state=...
+FE -> KC : POST /protocol/openid-connect/token\n(code + code_verifier)
+KC --> FE : access_token (JWT avec realm_access.roles) + id_token
+FE -> FE : Extraire roles & afficher menu adapte
+
+Utilisateur -> FE : Appel API protege (ex: GET /api/payments/stats)
+FE -> GW : GET /api/payments/stats (Authorization: Bearer JWT)
+GW -> KC : Recuperer cles publiques (JWKS)
+GW -> GW : Verifier signature, issuer & role ADMIN
+alt Role autorise
+  GW -> MS : Forward requete
+  MS --> GW : 200 OK
+  GW --> FE : 200 OK
+else Role insuffisant
+  GW --> FE : 403 Forbidden
+end
+@enduml

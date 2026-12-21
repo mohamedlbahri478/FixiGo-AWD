@@ -1,0 +1,61 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam ClassBorderColor #0B162C
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassHeaderBackgroundColor #0B162C
+skinparam ClassFontColor #0F172A
+skinparam ClassAttributeFontColor #1E293B
+skinparam PackageBorderColor #06B6D4
+skinparam PackageBackgroundColor #F0FDFA
+skinparam SequenceParticipantBackgroundColor #0B162C
+skinparam SequenceParticipantFontColor #FFFFFF
+skinparam SequenceParticipantBorderColor #06B6D4
+skinparam SequenceLifeLineBorderColor #0891B2
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+
+title MS2 — Booking Service : Diagramme de Classes
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  COMPLETED
+  CANCELLED
+}
+
+class Booking <<Entity>> {
+  - id : UUID
+  - clientId : String
+  - offerId : UUID
+  - professionalId : UUID
+  - offerTitle : String
+  - slotId : String
+  - scheduledAt : LocalDateTime
+  - address : String
+  - notes : String
+  - amount : BigDecimal
+  - status : BookingStatus
+  - paid : boolean
+  - createdAt : Instant
+  - updatedAt : Instant
+}
+
+class BookingStatusHistory <<Entity>> {
+  - id : UUID
+  - oldStatus : BookingStatus
+  - newStatus : BookingStatus
+  - changedBy : String
+  - reason : String
+  - changedAt : Instant
+}
+
+Booking "1" *-- "1..*" BookingStatusHistory : historique >
+Booking --> BookingStatus
+BookingStatusHistory --> BookingStatus
+@enduml

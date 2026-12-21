@@ -1,0 +1,45 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam ClassBorderColor #0B162C
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassHeaderBackgroundColor #0B162C
+skinparam ClassFontColor #0F172A
+skinparam ClassAttributeFontColor #1E293B
+skinparam PackageBorderColor #06B6D4
+skinparam PackageBackgroundColor #F0FDFA
+skinparam SequenceParticipantBackgroundColor #0B162C
+skinparam SequenceParticipantFontColor #FFFFFF
+skinparam SequenceParticipantBorderColor #06B6D4
+skinparam SequenceLifeLineBorderColor #0891B2
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+
+title MS5 — Availability Service (MongoDB) : Diagramme de Classes
+
+class AvailabilitySlot <<Document>> {
+  - id : String
+  - professionalId : String
+  - date : LocalDate
+  - startTime : LocalTime
+  - endTime : LocalTime
+  - available : boolean
+  - bookingId : String
+  - createdAt : Instant
+}
+
+class Notification <<Document>> {
+  - id : String
+  - recipientId : String
+  - type : String
+  - title : String
+  - message : String
+  - read : boolean
+  - createdAt : Instant
+}
+@enduml

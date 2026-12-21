@@ -1,0 +1,47 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Segoe UI
+skinparam ArrowColor #0B162C
+skinparam ClassBorderColor #0B162C
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassHeaderBackgroundColor #0B162C
+skinparam ClassFontColor #0F172A
+skinparam ClassAttributeFontColor #1E293B
+skinparam PackageBorderColor #06B6D4
+skinparam PackageBackgroundColor #F0FDFA
+skinparam SequenceParticipantBackgroundColor #0B162C
+skinparam SequenceParticipantFontColor #FFFFFF
+skinparam SequenceParticipantBorderColor #06B6D4
+skinparam SequenceLifeLineBorderColor #0891B2
+skinparam UsecaseBackgroundColor #ECFEFF
+skinparam UsecaseBorderColor #0891B2
+skinparam ActorBorderColor #0B162C
+skinparam ActorBackgroundColor #E2E8F0
+
+title Sequence — Flux de Reservation (OpenFeign + RabbitMQ)
+
+actor Client
+participant "API Gateway\n(JWT RBAC)" as GW
+participant "booking-service" as BK
+participant "catalogue-service" as CAT
+participant "availability-service" as AV
+queue "RabbitMQ\n(fixigo.events)" as RMQ
+
+Client -> GW : POST /api/bookings (Bearer JWT)
+GW -> GW : Valider JWT Keycloak
+GW -> BK : POST /api/bookings
+BK -> CAT : OpenFeign GET /api/offers/{offerId}
+CAT --> BK : OfferResponse (price, professionalId, title)
+opt slotId fourni
+  BK -> AV : OpenFeign PATCH /api/slots/{slotId}/block?bookingId=...
+  AV --> BK : Slot bloque (ou 409 si deja pris)
+end
+BK -> BK : Sauvegarder Booking (PENDING) + History
+BK -> RMQ : Publier event booking.created
+BK --> GW : 201 Created (BookingResponse)
+GW --> Client : 201 Created
+RMQ -> AV : Consommer booking.created
+AV -> AV : Inserer Notification dans MongoDB
+@enduml

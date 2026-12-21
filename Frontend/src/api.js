@@ -1,7 +1,7 @@
 import axios from 'axios'
+import { KEYCLOAK_TOKEN_URL, parseJwtUser } from './keycloak'
 
-export const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL || 'http://localhost:9000'
-export const KEYCLOAK_TOKEN_URL = import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8180/realms/FixiGo/protocol/openid-connect/token'
+export const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL || 'http://localhost:9090'
 
 export const api = axios.create({ baseURL: GATEWAY_URL })
 
@@ -11,7 +11,7 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-export async function loginKeycloak(username, password) {
+export async function loginKeycloakDirect(username, password) {
   const params = new URLSearchParams()
   params.append('grant_type', 'password')
   params.append('client_id', 'fixigo-frontend')
@@ -20,18 +20,30 @@ export async function loginKeycloak(username, password) {
   const { data } = await axios.post(KEYCLOAK_TOKEN_URL, params, {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
   })
-  const payload = JSON.parse(atob(data.access_token.split('.')[1]))
-  const roles = (payload.realm_access?.roles || []).filter((r) => ['CLIENT', 'ARTISAN', 'ADMIN'].includes(r))
+  const user = parseJwtUser(data.access_token)
   localStorage.setItem('fixigo_token', data.access_token)
-  localStorage.setItem('fixigo_user', JSON.stringify({ username: payload.preferred_username, roles }))
-  return { username: payload.preferred_username, roles, token: data.access_token }
+  localStorage.setItem('fixigo_user', JSON.stringify(user))
+  return { ...user, token: data.access_token }
 }
 
-export function logoutKeycloak() {
+export function logoutLocal() {
   localStorage.removeItem('fixigo_token')
+  localStorage.removeItem('fixigo_id_token')
   localStorage.removeItem('fixigo_user')
 }
 
 export function getSavedUser() {
-  try { return JSON.parse(localStorage.getItem('fixigo_user') || 'null') } catch { return null }
+  try {
+    const raw = localStorage.getItem('fixigo_user')
+    const token = localStorage.getItem('fixigo_token')
+    if (!raw || !token) return null
+    const user = JSON.parse(raw)
+    if (user.exp && user.exp * 1000 < Date.now()) {
+      logoutLocal()
+      return null
+    }
+    return user
+  } catch {
+    return null
+  }
 }
