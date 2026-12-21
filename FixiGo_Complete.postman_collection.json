@@ -1,0 +1,524 @@
+{
+  "info": {
+    "name": "FixiGo — Complete Microservices API (Gateway + Keycloak)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Collection complete FixiGo (ESPRIT 4SSA14 — Bahri Mohamed) : Keycloak JWT, Catalogue, Availability, Booking, Payment + Invoice PDF, Review & Complaints via API Gateway (:9000)."
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:9000"
+    },
+    {
+      "key": "keycloak",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "offerId",
+      "value": ""
+    },
+    {
+      "key": "professionalId",
+      "value": ""
+    },
+    {
+      "key": "slotId",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "invoiceId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Keycloak Auth (FixiGo Realm)",
+      "item": [
+        {
+          "name": "Login CLIENT (client1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); pm.collectionVariables.set('token', j.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "fixigo-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "client1"
+                },
+                {
+                  "key": "password",
+                  "value": "client123"
+                }
+              ]
+            },
+            "url": "{{keycloak}}/realms/FixiGo/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Login ARTISAN (artisan1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); pm.collectionVariables.set('token', j.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "fixigo-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "artisan1"
+                },
+                {
+                  "key": "password",
+                  "value": "artisan123"
+                }
+              ]
+            },
+            "url": "{{keycloak}}/realms/FixiGo/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Login ADMIN (admin1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); pm.collectionVariables.set('token', j.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "fixigo-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "admin1"
+                },
+                {
+                  "key": "password",
+                  "value": "admin123"
+                }
+              ]
+            },
+            "url": "{{keycloak}}/realms/FixiGo/protocol/openid-connect/token"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Catalogue Service",
+      "item": [
+        {
+          "name": "List Offers (Public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const arr = pm.response.json(); if(arr.length){ pm.collectionVariables.set('offerId', arr[0].id); pm.collectionVariables.set('professionalId', arr[0].professionalId); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/api/offers"
+          }
+        },
+        {
+          "name": "Filter Offers (city & price)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/api/offers?city=Tunis&minPrice=30&maxPrice=150"
+          }
+        },
+        {
+          "name": "List Professionals",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/api/professionals"
+          }
+        },
+        {
+          "name": "List Categories",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/api/categories"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Availability & Notifications (MongoDB)",
+      "item": [
+        {
+          "name": "Create Slot (ARTISAN/ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('slotId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"professionalId\": \"{{professionalId}}\",\n  \"date\": \"2026-12-26\",\n  \"startTime\": \"09:00:00\",\n  \"endTime\": \"11:00:00\"\n}"
+            },
+            "url": "{{gateway}}/api/slots"
+          }
+        },
+        {
+          "name": "List Available Slots",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{gateway}}/api/slots?availableOnly=true"
+          }
+        },
+        {
+          "name": "List Notifications (RabbitMQ)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{gateway}}/api/notifications"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Booking Service",
+      "item": [
+        {
+          "name": "Create Booking (Feign Catalogue + Availability)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('bookingId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"client1\",\n  \"offerId\": \"{{offerId}}\",\n  \"slotId\": \"{{slotId}}\",\n  \"address\": \"Lac 1, Tunis\",\n  \"notes\": \"Intervention urgente\"\n}"
+            },
+            "url": "{{gateway}}/api/bookings"
+          }
+        },
+        {
+          "name": "Accept Booking (ARTISAN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"changedBy\":\"artisan1\"}"
+            },
+            "url": "{{gateway}}/api/bookings/{{bookingId}}/accept"
+          }
+        },
+        {
+          "name": "Complete Booking (ARTISAN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"changedBy\":\"artisan1\"}"
+            },
+            "url": "{{gateway}}/api/bookings/{{bookingId}}/complete"
+          }
+        },
+        {
+          "name": "Get Booking Status History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{gateway}}/api/bookings/{{bookingId}}/history"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Payment & Invoices (MySQL + PDF)",
+      "item": [
+        {
+          "name": "Create Payment (Feign Booking + RabbitMQ)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); pm.collectionVariables.set('paymentId', j.id); pm.collectionVariables.set('invoiceId', j.invoiceId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"paymentMethod\": \"CARD_SIMULATED\"\n}"
+            },
+            "url": "{{gateway}}/api/payments"
+          }
+        },
+        {
+          "name": "Download Invoice PDF",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{gateway}}/api/invoices/{{invoiceId}}/pdf"
+          }
+        },
+        {
+          "name": "Refund Payment (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amount\":10,\"reason\":\"Remboursement partiel\"}"
+            },
+            "url": "{{gateway}}/api/payments/{{paymentId}}/refunds"
+          }
+        },
+        {
+          "name": "Payment Revenue Stats (ADMIN only)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{gateway}}/api/payments/stats"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Review & Complaints",
+      "item": [
+        {
+          "name": "Create Review (Feign Booking COMPLETED check)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"rating\": 5,\n  \"comment\": \"Excellent service FixiGo!\"\n}"
+            },
+            "url": "{{gateway}}/api/reviews"
+          }
+        },
+        {
+          "name": "Professional Rating Summary",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/api/reviews/professional/{{professionalId}}/summary"
+          }
+        },
+        {
+          "name": "Create Complaint",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"subject\": \"Retard\",\n  \"description\": \"Leger retard a l'arrivee\"\n}"
+            },
+            "url": "{{gateway}}/api/complaints"
+          }
+        }
+      ]
+    }
+  ]
+}
