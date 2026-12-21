@@ -1,0 +1,89 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: catalogue-service
+              uri: lb://catalogue-service
+              predicates:
+                - Path=/api/offers/**,/api/professionals/**,/api/categories/**
+            - id: booking-service
+              uri: lb://booking-service
+              predicates:
+                - Path=/api/bookings/**
+            - id: review-service
+              uri: lb://review-service
+              predicates:
+                - Path=/api/reviews/**,/api/complaints/**
+            - id: payment-service
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/payments/**,/api/invoices/**
+            - id: availability-service
+              uri: lb://availability-service
+              predicates:
+                - Path=/api/slots/**,/api/notifications/**
+            - id: catalogue-docs
+              uri: lb://catalogue-service
+              predicates:
+                - Path=/catalogue/v3/api-docs
+              filters:
+                - RewritePath=/catalogue/(?<segment>.*), /${segment}
+            - id: booking-docs
+              uri: lb://booking-service
+              predicates:
+                - Path=/booking/v3/api-docs
+              filters:
+                - RewritePath=/booking/(?<segment>.*), /${segment}
+            - id: review-docs
+              uri: lb://review-service
+              predicates:
+                - Path=/review/v3/api-docs
+              filters:
+                - RewritePath=/review/(?<segment>.*), /${segment}
+            - id: payment-docs
+              uri: lb://payment-service
+              predicates:
+                - Path=/payment/v3/api-docs
+              filters:
+                - RewritePath=/payment/(?<segment>.*), /${segment}
+            - id: availability-docs
+              uri: lb://availability-service
+              predicates:
+                - Path=/availability/v3/api-docs
+              filters:
+                - RewritePath=/availability/(?<segment>.*), /${segment}
+
+server:
+  port: ${GATEWAY_PORT:9000}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: Catalogue Service
+        url: /catalogue/v3/api-docs
+      - name: Booking Service
+        url: /booking/v3/api-docs
+      - name: Review Service
+        url: /review/v3/api-docs
+      - name: Payment Service
+        url: /payment/v3/api-docs
+      - name: Availability Service
+        url: /availability/v3/api-docs
