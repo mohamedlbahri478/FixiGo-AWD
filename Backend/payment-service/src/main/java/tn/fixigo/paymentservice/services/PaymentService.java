@@ -1,10 +1,13 @@
 package tn.fixigo.paymentservice.services;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.fixigo.paymentservice.clients.BookingLookup;
 import tn.fixigo.paymentservice.clients.BookingResponse;
+import tn.fixigo.paymentservice.config.RabbitMQConfig;
 import tn.fixigo.paymentservice.dto.PaymentRequest;
 import tn.fixigo.paymentservice.dto.PaymentResponse;
 import tn.fixigo.paymentservice.dto.PaymentStatsResponse;
@@ -24,33 +27,30 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class PaymentService {
 
-    /** Statuts de réservation pour lesquels l'intervention est considérée terminée. */
     private static final Set<String> PAYABLE_STATUSES = Set.of("COMPLETED", "DONE", "FINISHED", "TERMINEE");
 
     private final PaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
     private final InvoiceService invoiceService;
     private final BookingLookup bookingLookup;
+    private final RabbitTemplate rabbitTemplate;
 
     @Transactional
     public PaymentResponse create(PaymentRequest req) {
-        // 1. La réservation existe (404 si booking-service répond 404)
         BookingResponse booking = bookingLookup.getBookingById(req.bookingId());
         if (booking == null) {
             throw new ResourceNotFoundException("Reservation introuvable : " + req.bookingId());
         }
-        // 2. L'intervention est terminée
         String status = booking.status() == null ? "" : booking.status().toUpperCase();
         if (!PAYABLE_STATUSES.contains(status)) {
             throw new BusinessRuleException("La reservation n'est pas payable : intervention non terminee (statut " + booking.status() + ")");
         }
-        // 3. Pas de paiement en double
         if (paymentRepository.existsByBookingId(req.bookingId())) {
             throw new ConflictException("Cette reservation est deja payee : " + req.bookingId());
         }
-        // 4. Montant cohérent avec la réservation
         BigDecimal amount = booking.amount();
         if (req.amount() != null) {
             if (amount != null && req.amount().compareTo(amount) != 0) {
@@ -62,7 +62,6 @@ public class PaymentService {
             throw new BusinessRuleException("Montant de la reservation inconnu ou invalide");
         }
 
-        // Paiement simulé : toujours accepté
         Payment payment = Payment.builder()
                 .bookingId(booking.id() != null ? booking.id() : req.bookingId())
                 .clientId(booking.clientId())
@@ -72,6 +71,14 @@ public class PaymentService {
                 .build();
         payment = paymentRepository.save(payment);
         invoiceService.generateFor(payment);
+
+        try {
+            String payload = String.format("{\"event\":\"payment.completed\",\"paymentId\":\"%s\",\"bookingId\":\"%s\",\"clientId\":\"%s\",\"amount\":%s}",
+                    payment.getId(), payment.getBookingId(), payment.getClientId(), payment.getAmount());
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.RK_PAYMENT_COMPLETED, payload);
+        } catch (Exception ex) {
+            log.warn("RabbitMQ payment.completed publish skipped: {}", ex.getMessage());
+        }
         return PaymentResponse.from(payment);
     }
 
@@ -84,9 +91,7 @@ public class PaymentService {
     }
 
     @Transactional(readOnly = true)
-    public PaymentResponse getById(UUID id) {
-        return PaymentResponse.from(find(id));
-    }
+    public PaymentResponse getById(UUID id) { return PaymentResponse.from(find(id)); }
 
     @Transactional(readOnly = true)
     public Payment find(UUID id) {

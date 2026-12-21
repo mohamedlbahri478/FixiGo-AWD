@@ -1,8 +1,11 @@
 package tn.fixigo.paymentservice.services;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tn.fixigo.paymentservice.config.RabbitMQConfig;
 import tn.fixigo.paymentservice.dto.RefundRequest;
 import tn.fixigo.paymentservice.dto.RefundResponse;
 import tn.fixigo.paymentservice.entities.Payment;
@@ -19,11 +22,13 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class RefundService {
 
     private final PaymentService paymentService;
     private final PaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
+    private final RabbitTemplate rabbitTemplate;
 
     @Transactional
     public RefundResponse refund(UUID paymentId, RefundRequest req) {
@@ -52,6 +57,14 @@ public class RefundService {
         payment.getRefunds().add(refund);
         payment.setStatus(amount.compareTo(remaining) == 0 ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED);
         paymentRepository.save(payment);
+
+        try {
+            String payload = String.format("{\"event\":\"payment.refunded\",\"paymentId\":\"%s\",\"bookingId\":\"%s\",\"clientId\":\"%s\",\"amount\":%s}",
+                    payment.getId(), payment.getBookingId(), payment.getClientId(), amount);
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.RK_PAYMENT_REFUNDED, payload);
+        } catch (Exception ex) {
+            log.warn("RabbitMQ payment.refunded publish skipped: {}", ex.getMessage());
+        }
         return RefundResponse.from(refund);
     }
 

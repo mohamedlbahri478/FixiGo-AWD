@@ -3,10 +3,12 @@ package tn.fixigo.bookingservice.services;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.fixigo.bookingservice.clients.AvailabilityClient;
 import tn.fixigo.bookingservice.clients.CatalogueClient;
+import tn.fixigo.bookingservice.config.RabbitMQConfig;
 import tn.fixigo.bookingservice.dto.BookingDtos.*;
 import tn.fixigo.bookingservice.entities.Booking;
 import tn.fixigo.bookingservice.entities.BookingStatusHistory;
@@ -28,6 +30,7 @@ public class BookingService {
     private final BookingStatusHistoryRepository historyRepository;
     private final CatalogueClient catalogueClient;
     private final AvailabilityClient availabilityClient;
+    private final RabbitTemplate rabbitTemplate;
 
     @Transactional
     public BookingResponse create(CreateBookingRequest req) {
@@ -39,7 +42,6 @@ public class BookingService {
         } catch (FeignException e) {
             throw new BusinessRuleException("Erreur communication catalogue-service : " + e.status());
         }
-
         if (!offer.active()) {
             throw new BusinessRuleException("L'offre selectionnee n'est pas active");
         }
@@ -73,31 +75,24 @@ public class BookingService {
         }
 
         recordHistory(booking, null, BookingStatus.PENDING, req.clientId(), "Creation de la reservation");
+        publish("booking.created", booking);
         return BookingResponse.from(booking);
     }
 
     public List<BookingResponse> list(String clientId, UUID professionalId, BookingStatus status) {
         List<Booking> items;
-        if (clientId != null && !clientId.isBlank()) {
-            items = bookingRepository.findByClientIdOrderByCreatedAtDesc(clientId);
-        } else if (professionalId != null) {
-            items = bookingRepository.findByProfessionalIdOrderByCreatedAtDesc(professionalId);
-        } else if (status != null) {
-            items = bookingRepository.findByStatusOrderByCreatedAtDesc(status);
-        } else {
-            items = bookingRepository.findAll();
-        }
+        if (clientId != null && !clientId.isBlank()) items = bookingRepository.findByClientIdOrderByCreatedAtDesc(clientId);
+        else if (professionalId != null) items = bookingRepository.findByProfessionalIdOrderByCreatedAtDesc(professionalId);
+        else if (status != null) items = bookingRepository.findByStatusOrderByCreatedAtDesc(status);
+        else items = bookingRepository.findAll();
         return items.stream().map(BookingResponse::from).toList();
     }
 
-    public BookingResponse get(UUID id) {
-        return BookingResponse.from(find(id));
-    }
+    public BookingResponse get(UUID id) { return BookingResponse.from(find(id)); }
 
     public List<StatusHistoryResponse> history(UUID id) {
         find(id);
-        return historyRepository.findByBookingIdOrderByChangedAtAsc(id).stream()
-                .map(StatusHistoryResponse::from).toList();
+        return historyRepository.findByBookingIdOrderByChangedAtAsc(id).stream().map(StatusHistoryResponse::from).toList();
     }
 
     @Transactional
@@ -110,6 +105,7 @@ public class BookingService {
         b.setStatus(BookingStatus.ACCEPTED);
         b = bookingRepository.save(b);
         recordHistory(b, old, BookingStatus.ACCEPTED, actor(req, "artisan"), reason(req, "Reservation acceptee par l'artisan"));
+        publish("booking.accepted", b);
         return BookingResponse.from(b);
     }
 
@@ -123,6 +119,7 @@ public class BookingService {
         b.setStatus(BookingStatus.COMPLETED);
         b = bookingRepository.save(b);
         recordHistory(b, old, BookingStatus.COMPLETED, actor(req, "artisan"), reason(req, "Intervention terminee"));
+        publish("booking.completed", b);
         return BookingResponse.from(b);
     }
 
@@ -136,11 +133,7 @@ public class BookingService {
         b.setStatus(BookingStatus.CANCELLED);
         b = bookingRepository.save(b);
         if (b.getSlotId() != null && !b.getSlotId().isBlank()) {
-            try {
-                availabilityClient.releaseSlot(b.getSlotId());
-            } catch (Exception ex) {
-                log.warn("Liberation creneau {} ignoree: {}", b.getSlotId(), ex.getMessage());
-            }
+            try { availabilityClient.releaseSlot(b.getSlotId()); } catch (Exception ex) { log.warn("Release slot skipped: {}", ex.getMessage()); }
         }
         recordHistory(b, old, BookingStatus.CANCELLED, actor(req, "client"), reason(req, "Reservation annulee"));
         return BookingResponse.from(b);
@@ -153,14 +146,22 @@ public class BookingService {
         return BookingResponse.from(bookingRepository.save(b));
     }
 
+    private void publish(String rk, Booking b) {
+        try {
+            String payload = String.format("{\"event\":\"%s\",\"bookingId\":\"%s\",\"clientId\":\"%s\",\"amount\":%s}",
+                    rk, b.getId(), b.getClientId(), b.getAmount());
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, rk, payload);
+        } catch (Exception ex) {
+            log.warn("RabbitMQ {} publish skipped: {}", rk, ex.getMessage());
+        }
+    }
+
     private Booking find(UUID id) {
-        return bookingRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Reservation introuvable : " + id));
+        return bookingRepository.findById(id).orElseThrow(() -> new NotFoundException("Reservation introuvable : " + id));
     }
 
     private void recordHistory(Booking b, BookingStatus oldS, BookingStatus newS, String by, String reason) {
-        historyRepository.save(BookingStatusHistory.builder()
-                .booking(b).oldStatus(oldS).newStatus(newS).changedBy(by).reason(reason).build());
+        historyRepository.save(BookingStatusHistory.builder().booking(b).oldStatus(oldS).newStatus(newS).changedBy(by).reason(reason).build());
     }
 
     private String actor(StatusChangeRequest req, String fallback) {

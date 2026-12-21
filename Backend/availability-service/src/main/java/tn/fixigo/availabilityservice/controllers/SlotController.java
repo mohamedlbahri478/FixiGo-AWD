@@ -32,13 +32,8 @@ public class SlotController {
     @PostMapping
     public ResponseEntity<AvailabilitySlot> create(@Valid @RequestBody CreateSlotRequest r) {
         AvailabilitySlot s = AvailabilitySlot.builder()
-                .professionalId(r.professionalId())
-                .date(r.date())
-                .startTime(r.startTime())
-                .endTime(r.endTime())
-                .available(true)
-                .createdAt(Instant.now())
-                .build();
+                .professionalId(r.professionalId()).date(r.date()).startTime(r.startTime()).endTime(r.endTime())
+                .available(true).createdAt(Instant.now()).build();
         s = repo.save(s);
         return ResponseEntity.created(URI.create("/api/slots/" + s.getId())).body(s);
     }
@@ -61,7 +56,7 @@ public class SlotController {
         return repo.findById(id).orElseThrow(() -> new NotFoundException("Creneau introuvable : " + id));
     }
 
-    @PatchMapping("/{id}/block")
+    @RequestMapping(value = "/{id}/block", method = {RequestMethod.PATCH, RequestMethod.POST})
     @Operation(summary = "Bloquer un creneau pour une reservation (appele par booking-service via Feign)")
     public AvailabilitySlot block(@PathVariable String id, @RequestParam String bookingId) {
         AvailabilitySlot s = repo.findById(id).orElseThrow(() -> new NotFoundException("Creneau introuvable : " + id));
@@ -73,7 +68,7 @@ public class SlotController {
         return repo.save(s);
     }
 
-    @PatchMapping("/{id}/release")
+    @RequestMapping(value = "/{id}/release", method = {RequestMethod.PATCH, RequestMethod.POST})
     @Operation(summary = "Liberer un creneau annule")
     public AvailabilitySlot release(@PathVariable String id) {
         AvailabilitySlot s = repo.findById(id).orElseThrow(() -> new NotFoundException("Creneau introuvable : " + id));
