@@ -1,0 +1,173 @@
+package tn.fixigo.bookingservice.services;
+
+import feign.FeignException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tn.fixigo.bookingservice.clients.AvailabilityClient;
+import tn.fixigo.bookingservice.clients.CatalogueClient;
+import tn.fixigo.bookingservice.dto.BookingDtos.*;
+import tn.fixigo.bookingservice.entities.Booking;
+import tn.fixigo.bookingservice.entities.BookingStatusHistory;
+import tn.fixigo.bookingservice.enums.BookingStatus;
+import tn.fixigo.bookingservice.exceptions.GlobalExceptionHandler.*;
+import tn.fixigo.bookingservice.repositories.BookingRepository;
+import tn.fixigo.bookingservice.repositories.BookingStatusHistoryRepository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class BookingService {
+
+    private final BookingRepository bookingRepository;
+    private final BookingStatusHistoryRepository historyRepository;
+    private final CatalogueClient catalogueClient;
+    private final AvailabilityClient availabilityClient;
+
+    @Transactional
+    public BookingResponse create(CreateBookingRequest req) {
+        CatalogueClient.OfferDto offer;
+        try {
+            offer = catalogueClient.getOfferById(req.offerId());
+        } catch (FeignException.NotFound e) {
+            throw new NotFoundException("Offre introuvable dans catalogue-service : " + req.offerId());
+        } catch (FeignException e) {
+            throw new BusinessRuleException("Erreur communication catalogue-service : " + e.status());
+        }
+
+        if (!offer.active()) {
+            throw new BusinessRuleException("L'offre selectionnee n'est pas active");
+        }
+
+        Booking booking = Booking.builder()
+                .clientId(req.clientId())
+                .offerId(offer.id())
+                .professionalId(offer.professionalId())
+                .offerTitle(offer.title())
+                .slotId(req.slotId())
+                .scheduledAt(req.scheduledAt() != null ? req.scheduledAt() : LocalDateTime.now().plusDays(1))
+                .address(req.address())
+                .notes(req.notes())
+                .amount(offer.price())
+                .status(BookingStatus.PENDING)
+                .paid(false)
+                .build();
+
+        booking = bookingRepository.save(booking);
+
+        if (req.slotId() != null && !req.slotId().isBlank()) {
+            try {
+                availabilityClient.blockSlot(req.slotId(), booking.getId());
+            } catch (FeignException.NotFound e) {
+                throw new NotFoundException("Creneau introuvable dans availability-service : " + req.slotId());
+            } catch (FeignException.Conflict e) {
+                throw new ConflictException("Creneau deja reserve : " + req.slotId());
+            } catch (FeignException e) {
+                throw new BusinessRuleException("Erreur blocage creneau availability-service : " + e.status());
+            }
+        }
+
+        recordHistory(booking, null, BookingStatus.PENDING, req.clientId(), "Creation de la reservation");
+        return BookingResponse.from(booking);
+    }
+
+    public List<BookingResponse> list(String clientId, UUID professionalId, BookingStatus status) {
+        List<Booking> items;
+        if (clientId != null && !clientId.isBlank()) {
+            items = bookingRepository.findByClientIdOrderByCreatedAtDesc(clientId);
+        } else if (professionalId != null) {
+            items = bookingRepository.findByProfessionalIdOrderByCreatedAtDesc(professionalId);
+        } else if (status != null) {
+            items = bookingRepository.findByStatusOrderByCreatedAtDesc(status);
+        } else {
+            items = bookingRepository.findAll();
+        }
+        return items.stream().map(BookingResponse::from).toList();
+    }
+
+    public BookingResponse get(UUID id) {
+        return BookingResponse.from(find(id));
+    }
+
+    public List<StatusHistoryResponse> history(UUID id) {
+        find(id);
+        return historyRepository.findByBookingIdOrderByChangedAtAsc(id).stream()
+                .map(StatusHistoryResponse::from).toList();
+    }
+
+    @Transactional
+    public BookingResponse accept(UUID id, StatusChangeRequest req) {
+        Booking b = find(id);
+        if (b.getStatus() != BookingStatus.PENDING) {
+            throw new BusinessRuleException("Seule une reservation PENDING peut etre acceptee (etat actuel: " + b.getStatus() + ")");
+        }
+        BookingStatus old = b.getStatus();
+        b.setStatus(BookingStatus.ACCEPTED);
+        b = bookingRepository.save(b);
+        recordHistory(b, old, BookingStatus.ACCEPTED, actor(req, "artisan"), reason(req, "Reservation acceptee par l'artisan"));
+        return BookingResponse.from(b);
+    }
+
+    @Transactional
+    public BookingResponse complete(UUID id, StatusChangeRequest req) {
+        Booking b = find(id);
+        if (b.getStatus() != BookingStatus.ACCEPTED) {
+            throw new BusinessRuleException("Seule une reservation ACCEPTED peut etre terminee (etat actuel: " + b.getStatus() + ")");
+        }
+        BookingStatus old = b.getStatus();
+        b.setStatus(BookingStatus.COMPLETED);
+        b = bookingRepository.save(b);
+        recordHistory(b, old, BookingStatus.COMPLETED, actor(req, "artisan"), reason(req, "Intervention terminee"));
+        return BookingResponse.from(b);
+    }
+
+    @Transactional
+    public BookingResponse cancel(UUID id, StatusChangeRequest req) {
+        Booking b = find(id);
+        if (b.getStatus() == BookingStatus.COMPLETED || b.getStatus() == BookingStatus.CANCELLED) {
+            throw new BusinessRuleException("Impossible d'annuler une reservation en etat " + b.getStatus());
+        }
+        BookingStatus old = b.getStatus();
+        b.setStatus(BookingStatus.CANCELLED);
+        b = bookingRepository.save(b);
+        if (b.getSlotId() != null && !b.getSlotId().isBlank()) {
+            try {
+                availabilityClient.releaseSlot(b.getSlotId());
+            } catch (Exception ex) {
+                log.warn("Liberation creneau {} ignoree: {}", b.getSlotId(), ex.getMessage());
+            }
+        }
+        recordHistory(b, old, BookingStatus.CANCELLED, actor(req, "client"), reason(req, "Reservation annulee"));
+        return BookingResponse.from(b);
+    }
+
+    @Transactional
+    public BookingResponse markPaid(UUID id) {
+        Booking b = find(id);
+        b.setPaid(true);
+        return BookingResponse.from(bookingRepository.save(b));
+    }
+
+    private Booking find(UUID id) {
+        return bookingRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Reservation introuvable : " + id));
+    }
+
+    private void recordHistory(Booking b, BookingStatus oldS, BookingStatus newS, String by, String reason) {
+        historyRepository.save(BookingStatusHistory.builder()
+                .booking(b).oldStatus(oldS).newStatus(newS).changedBy(by).reason(reason).build());
+    }
+
+    private String actor(StatusChangeRequest req, String fallback) {
+        return (req != null && req.changedBy() != null && !req.changedBy().isBlank()) ? req.changedBy() : fallback;
+    }
+
+    private String reason(StatusChangeRequest req, String fallback) {
+        return (req != null && req.reason() != null && !req.reason().isBlank()) ? req.reason() : fallback;
+    }
+}
