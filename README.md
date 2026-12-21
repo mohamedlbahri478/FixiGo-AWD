@@ -1,6 +1,5 @@
 # FixiGo — Plateforme Microservices de Services à Domicile
 
-**Étudiant :** Bahri Mohamed — **Classe :** 4SSA14 (ESPRIT)  
 **Module :** Architecture Web Distribuée (Spring Boot 4.0.11 / Spring Cloud 2025.1.6)
 
 ---
