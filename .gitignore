@@ -35,3 +35,6 @@ Thumbs.db
 data/
 *.mv.db
 build.log
+
+# Vite cache
+.vite/
