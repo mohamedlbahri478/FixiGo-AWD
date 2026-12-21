@@ -60,15 +60,15 @@ public class InvoiceService {
         Font normal = FontFactory.getFont(FontFactory.HELVETICA, 11);
 
         doc.add(new Paragraph("FixiGo", title));
-        doc.add(new Paragraph("Facture - Paiement simule", accent));
+        doc.add(new Paragraph("Facture - Paiement simulé", accent));
         doc.add(new Paragraph(" "));
 
         PdfPTable table = new PdfPTable(2);
         table.setWidthPercentage(100);
-        addRow(table, "Numero de facture", invoice.getNumber(), bold, normal);
-        addRow(table, "Date d'emission", invoice.getIssuedAt().format(fmt), bold, normal);
+        addRow(table, "Numéro de facture", invoice.getNumber(), bold, normal);
+        addRow(table, "Date d'émission", invoice.getIssuedAt().format(fmt), bold, normal);
         addRow(table, "Paiement", p.getId().toString(), bold, normal);
-        addRow(table, "Reservation", p.getBookingId().toString(), bold, normal);
+        addRow(table, "Réservation", p.getBookingId().toString(), bold, normal);
         addRow(table, "Client", p.getClientId() == null ? "-" : p.getClientId(), bold, normal);
         addRow(table, "Moyen de paiement", p.getPaymentMethod().name(), bold, normal);
         addRow(table, "Statut du paiement", p.getStatus().name(), bold, normal);
@@ -76,7 +76,7 @@ public class InvoiceService {
         doc.add(table);
 
         doc.add(new Paragraph(" "));
-        doc.add(new Paragraph("Document genere automatiquement par payment-service - FixiGo (paiement simule, usage academique).", normal));
+        doc.add(new Paragraph("Document généré automatiquement par payment-service - FixiGo (paiement simulé, usage académique).", normal));
         doc.close();
         return out.toByteArray();
     }

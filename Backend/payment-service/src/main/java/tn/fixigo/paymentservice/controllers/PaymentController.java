@@ -18,14 +18,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/payments")
 @RequiredArgsConstructor
-@Tag(name = "Payments", description = "Paiements simules, historique, remboursements et statistiques")
+@Tag(name = "Payments", description = "Paiements simulés, historique, remboursements et statistiques")
 public class PaymentController {
 
     private final PaymentService paymentService;
     private final RefundService refundService;
 
     @PostMapping
-    @Operation(summary = "Creer un paiement simule pour une reservation terminee")
+    @Operation(summary = "Créer un paiement simulé pour une réservation terminée")
     public ResponseEntity<PaymentResponse> create(@Valid @RequestBody PaymentRequest request) {
         PaymentResponse created = paymentService.create(request);
         return ResponseEntity.created(URI.create("/api/payments/" + created.id())).body(created);

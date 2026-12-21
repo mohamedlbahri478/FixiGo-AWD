@@ -64,6 +64,11 @@ spring:
                 - RewritePath=/availability/(?<segment>.*), /${segment}
 
 server:
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force-response: true
   port: ${GATEWAY_PORT:9000}
 
 eureka:

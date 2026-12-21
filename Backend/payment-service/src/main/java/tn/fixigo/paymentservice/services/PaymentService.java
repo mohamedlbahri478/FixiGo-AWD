@@ -42,14 +42,14 @@ public class PaymentService {
     public PaymentResponse create(PaymentRequest req) {
         BookingResponse booking = bookingLookup.getBookingById(req.bookingId());
         if (booking == null) {
-            throw new ResourceNotFoundException("Reservation introuvable : " + req.bookingId());
+            throw new ResourceNotFoundException("Réservation introuvable : " + req.bookingId());
         }
         String status = booking.status() == null ? "" : booking.status().toUpperCase();
         if (!PAYABLE_STATUSES.contains(status)) {
-            throw new BusinessRuleException("La reservation n'est pas payable : intervention non terminee (statut " + booking.status() + ")");
+            throw new BusinessRuleException("La réservation n'est pas payable : intervention non terminée (statut " + booking.status() + ")");
         }
         if (paymentRepository.existsByBookingId(req.bookingId())) {
-            throw new ConflictException("Cette reservation est deja payee : " + req.bookingId());
+            throw new ConflictException("Cette réservation est déjà payée : " + req.bookingId());
         }
         BigDecimal amount = booking.amount();
         if (req.amount() != null) {
@@ -59,7 +59,7 @@ public class PaymentService {
             amount = req.amount();
         }
         if (amount == null || amount.signum() <= 0) {
-            throw new BusinessRuleException("Montant de la reservation inconnu ou invalide");
+            throw new BusinessRuleException("Montant de la réservation inconnu ou invalide");
         }
 
         Payment payment = Payment.builder()

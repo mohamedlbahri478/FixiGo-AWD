@@ -55,7 +55,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(FeignException.NotFound.class)
     public ResponseEntity<Map<String, Object>> feignNotFound(FeignException.NotFound e) {
-        return body(HttpStatus.NOT_FOUND, "Reservation introuvable dans booking-service");
+        return body(HttpStatus.NOT_FOUND, "Réservation introuvable dans booking-service");
     }
 
     @ExceptionHandler(FeignException.class)

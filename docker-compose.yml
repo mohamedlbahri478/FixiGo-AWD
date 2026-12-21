@@ -86,6 +86,8 @@ services:
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/FixiGo/protocol/openid-connect/certs
     depends_on:
       - eureka-server
+    volumes:
+      - catalogue-data:/app/data   # base H2 persistante (survit aux rebuilds)
     restart: unless-stopped
     networks:
       - fixigo-net
@@ -106,6 +108,8 @@ services:
         condition: service_started
       rabbitmq:
         condition: service_healthy
+    volumes:
+      - booking-data:/app/data   # base H2 persistante (survit aux rebuilds)
     restart: unless-stopped
     networks:
       - fixigo-net
@@ -126,6 +130,8 @@ services:
         condition: service_started
       rabbitmq:
         condition: service_healthy
+    volumes:
+      - review-data:/app/data   # base H2 persistante (survit aux rebuilds)
     restart: unless-stopped
     networks:
       - fixigo-net
@@ -214,3 +220,8 @@ services:
 networks:
   fixigo-net:
     driver: bridge
+
+volumes:
+  catalogue-data:
+  booking-data:
+  review-data:

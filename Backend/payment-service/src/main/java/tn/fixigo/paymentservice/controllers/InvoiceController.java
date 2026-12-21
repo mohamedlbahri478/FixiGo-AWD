@@ -16,7 +16,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/invoices")
 @RequiredArgsConstructor
-@Tag(name = "Invoices", description = "Factures generees automatiquement apres paiement")
+@Tag(name = "Invoices", description = "Factures générées automatiquement apres paiement")
 public class InvoiceController {
 
     private final InvoiceService invoiceService;

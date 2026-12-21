@@ -71,6 +71,9 @@ function ClientHome({ user }) {
   const [city, setCity] = useState('')
   const [catId, setCatId] = useState('')
   const [bookingOffer, setBookingOffer] = useState(null)
+  // Creneau de disponibilite choisi par le client (bloque a la creation, libere a l'annulation via RabbitMQ)
+  const [freeSlots, setFreeSlots] = useState([])
+  const [slotId, setSlotId] = useState('')
   const [address, setAddress] = useState('Tunis, Centre Ville')
   const [notes, setNotes] = useState('Intervention rapide souhaitée')
   const [msg, setMsg] = useState(null)
@@ -92,16 +95,31 @@ function ClientHome({ user }) {
   }
   useEffect(() => { load() }, [])
 
+  const openBooking = async (o) => {
+    setBookingOffer(o)
+    setSlotId('')
+    try {
+      const { data } = await api.get('/api/slots', { params: { professionalId: o.professionalId, availableOnly: true } })
+      const list = [...data].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime))
+      setFreeSlots(list)
+      if (list.length) setSlotId(list[0].id)
+    } catch (e) { setFreeSlots([]) }
+  }
+
   const confirmBooking = async (e) => {
     e.preventDefault()
     if (!user) return setMsg({ err: true, text: 'Connectez-vous via Keycloak pour réserver.' })
     try {
+      const slot = freeSlots.find((x) => x.id === slotId)
       const { data } = await api.post('/api/bookings', {
         clientId: user.username,
         offerId: bookingOffer.id,
+        slotId: slotId || null,
+        scheduledAt: slot ? slot.date + 'T' + slot.startTime : null,
         address,
         notes
       })
+      setSlotId('')
       setMsg({ err: false, text: `Réservation créée (#${data.id.slice(0, 8)}) — ${bookingOffer.title} (${data.amount} DT)` })
       setBookingOffer(null)
     } catch (err) {
@@ -138,6 +156,10 @@ function ClientHome({ user }) {
           <form onSubmit={confirmBooking} className="form-grid">
             <input required placeholder="Adresse d'intervention" value={address} onChange={(e) => setAddress(e.target.value)} />
             <input placeholder="Notes pour l'artisan" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <select value={slotId} onChange={(e) => setSlotId(e.target.value)} title="Créneau de disponibilité de l'artisan">
+              <option value="">Sans créneau précis</option>
+              {freeSlots.map((x) => <option key={x.id} value={x.id}>Créneau {x.date} de {String(x.startTime).slice(0, 5)} à {String(x.endTime).slice(0, 5)}</option>)}
+            </select>
             <div className="row">
               <button className="btn" type="submit">Confirmer la réservation</button>
               <button className="btn outline" type="button" onClick={() => setBookingOffer(null)}>Annuler</button>
@@ -167,7 +189,7 @@ function ClientHome({ user }) {
               )}
               <div className="row between">
                 <span className="price">{o.price} DT</span>
-                <button className="btn sm" onClick={() => user ? setBookingOffer(o) : startKeycloakLogin()}>
+                <button className="btn sm" onClick={() => user ? openBooking(o) : startKeycloakLogin()}>
                   Réserver
                 </button>
               </div>
@@ -447,6 +469,9 @@ function ArtisanSpace({ user }) {
   const [title, setTitle] = useState('')
   const [price, setPrice] = useState('95')
   const [duration, setDuration] = useState('60')
+  // Edition d'une offre (bouton Modifier)
+  const [editing, setEditing] = useState(null)
+  const [editForm, setEditForm] = useState({ title: '', description: '', price: '', durationMinutes: '', categoryId: '' })
   const [proId, setProId] = useState('')
   const [catId, setCatId] = useState('')
 
@@ -511,6 +536,30 @@ function ArtisanSpace({ user }) {
     try {
       await api.delete('/api/offers/' + o.id)
       setMsg({ err: false, text: 'Offre « ' + o.title + ' » supprimée.' })
+      load()
+    } catch (err) { setMsg({ err: true, text: err.response?.status === 403 ? 'Accès refusé (403) : cette offre appartient à un autre artisan.' : (err.response?.data?.message || err.message) }) }
+  }
+
+  const startEdit = (o) => {
+    setEditing(o)
+    setEditForm({ title: o.title || '', description: o.description || '', price: String(o.price ?? ''), durationMinutes: String(o.durationMinutes ?? ''), categoryId: o.categoryId || '' })
+  }
+
+  const saveEdit = async (e) => {
+    e.preventDefault()
+    try {
+      // PUT /api/offers/{id} via le Gateway 9090 ; le backend renvoie 403 si l'offre appartient a un autre artisan
+      await api.put('/api/offers/' + editing.id, {
+        title: editForm.title,
+        price: Number(editForm.price),
+        durationMinutes: editForm.durationMinutes ? Number(editForm.durationMinutes) : null,
+        description: editForm.description,
+        professionalId: editing.professionalId,
+        categoryId: editForm.categoryId,
+        active: editing.active !== false
+      })
+      setMsg({ err: false, text: 'Offre « ' + editForm.title + ' » modifiée.' })
+      setEditing(null)
       load()
     } catch (err) { setMsg({ err: true, text: err.response?.status === 403 ? 'Accès refusé (403) : cette offre appartient à un autre artisan.' : (err.response?.data?.message || err.message) }) }
   }
@@ -596,10 +645,26 @@ function ArtisanSpace({ user }) {
           <tbody>
             {offers.map((o) => (
               <tr key={o.id}><td><b>{o.title}</b></td><td>{o.professionalName}</td><td>{o.categoryName}</td><td>{o.city}</td><td><b>{o.price} DT</b></td>
-                <td><button className="btn sm danger" onClick={() => deleteOffer(o)}>Supprimer</button></td></tr>
+                <td className="row"><button className="btn sm navy" onClick={() => startEdit(o)}>Modifier</button><button className="btn sm danger" onClick={() => deleteOffer(o)}>Supprimer</button></td></tr>
             ))}
           </tbody>
         </table>
+        {editing && (
+          <form onSubmit={saveEdit} className="form-grid section-gap" style={{ marginTop: '1rem', border: '1px solid #cbd5e1', borderRadius: 8, padding: '0.8rem' }}>
+            <h4 style={{ gridColumn: '1 / -1', margin: 0 }}>Modifier l'offre « {editing.title} »</h4>
+            <input required placeholder="Titre" value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
+            <input required type="number" step="0.01" min="0.01" placeholder="Prix (DT)" value={editForm.price} onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} />
+            <input type="number" min="1" placeholder="Durée (min)" value={editForm.durationMinutes} onChange={(e) => setEditForm({ ...editForm, durationMinutes: e.target.value })} />
+            <select value={editForm.categoryId} onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <input placeholder="Description" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} />
+            <div className="row">
+              <button className="btn" type="submit">Enregistrer les modifications</button>
+              <button className="btn sm" type="button" onClick={() => setEditing(null)}>Annuler</button>
+            </div>
+          </form>
+        )}
       </div>
 
       <div className="grid-2">

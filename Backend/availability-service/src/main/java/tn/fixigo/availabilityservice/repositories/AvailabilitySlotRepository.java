@@ -10,4 +10,5 @@ public interface AvailabilitySlotRepository extends MongoRepository<Availability
     List<AvailabilitySlot> findByProfessionalId(String professionalId);
     List<AvailabilitySlot> findByProfessionalIdAndDate(String professionalId, LocalDate date);
     List<AvailabilitySlot> findByAvailableTrue();
+    List<AvailabilitySlot> findByBookingId(String bookingId);
 }

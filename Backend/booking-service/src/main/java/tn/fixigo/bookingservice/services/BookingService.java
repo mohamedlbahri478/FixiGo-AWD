@@ -75,7 +75,7 @@ public class BookingService {
             }
         }
 
-        recordHistory(booking, null, BookingStatus.PENDING, req.clientId(), "Creation de la reservation");
+        recordHistory(booking, null, BookingStatus.PENDING, req.clientId(), "Création de la réservation");
         publish("booking.created", booking);
         return BookingResponse.from(booking);
     }
@@ -102,12 +102,12 @@ public class BookingService {
     public BookingResponse accept(UUID id, StatusChangeRequest req) {
         Booking b = find(id);
         if (b.getStatus() != BookingStatus.PENDING) {
-            throw new BusinessRuleException("Seule une reservation PENDING peut etre acceptee (etat actuel: " + b.getStatus() + ")");
+            throw new BusinessRuleException("Seule une réservation PENDING peut être acceptée (état actuel: " + b.getStatus() + ")");
         }
         BookingStatus old = b.getStatus();
         b.setStatus(BookingStatus.ACCEPTED);
         b = bookingRepository.save(b);
-        recordHistory(b, old, BookingStatus.ACCEPTED, actor(req, "artisan"), reason(req, "Reservation acceptee par l'artisan"));
+        recordHistory(b, old, BookingStatus.ACCEPTED, actor(req, "artisan"), reason(req, "Réservation acceptée par l'artisan"));
         publish("booking.accepted", b);
         return BookingResponse.from(b);
     }
@@ -116,12 +116,12 @@ public class BookingService {
     public BookingResponse complete(UUID id, StatusChangeRequest req) {
         Booking b = find(id);
         if (b.getStatus() != BookingStatus.ACCEPTED) {
-            throw new BusinessRuleException("Seule une reservation ACCEPTED peut etre terminee (etat actuel: " + b.getStatus() + ")");
+            throw new BusinessRuleException("Seule une réservation ACCEPTED peut être terminée (état actuel: " + b.getStatus() + ")");
         }
         BookingStatus old = b.getStatus();
         b.setStatus(BookingStatus.COMPLETED);
         b = bookingRepository.save(b);
-        recordHistory(b, old, BookingStatus.COMPLETED, actor(req, "artisan"), reason(req, "Intervention terminee"));
+        recordHistory(b, old, BookingStatus.COMPLETED, actor(req, "artisan"), reason(req, "Intervention terminée"));
         publish("booking.completed", b);
         return BookingResponse.from(b);
     }
@@ -130,15 +130,14 @@ public class BookingService {
     public BookingResponse cancel(UUID id, StatusChangeRequest req) {
         Booking b = find(id);
         if (b.getStatus() == BookingStatus.COMPLETED || b.getStatus() == BookingStatus.CANCELLED) {
-            throw new BusinessRuleException("Impossible d'annuler une reservation en etat " + b.getStatus());
+            throw new BusinessRuleException("Impossible d'annuler une réservation en état " + b.getStatus());
         }
         BookingStatus old = b.getStatus();
         b.setStatus(BookingStatus.CANCELLED);
         b = bookingRepository.save(b);
-        if (b.getSlotId() != null && !b.getSlotId().isBlank()) {
-            try { availabilityClient.releaseSlot(b.getSlotId()); } catch (Exception ex) { log.warn("Release slot skipped: {}", ex.getMessage()); }
-        }
-        recordHistory(b, old, BookingStatus.CANCELLED, actor(req, "client"), reason(req, "Reservation annulee"));
+        // Liberation du creneau : asynchrone via RabbitMQ. L'evenement booking.cancelled (avec slotId) est consomme
+        // par availability-service (SlotReleaseEventListener, file fixigo.slots.queue) qui remet available=true et bookingId=null.
+        recordHistory(b, old, BookingStatus.CANCELLED, actor(req, "client"), reason(req, "Réservation annulée"));
         publish("booking.cancelled", b);
         return BookingResponse.from(b);
     }
@@ -153,8 +152,8 @@ public class BookingService {
     private void publish(String rk, Booking b) {
         try {
             // professionalId + offerTitle inclus pour que availability-service notifie aussi l'artisan concerne
-            String payload = String.format("{\"event\":\"%s\",\"bookingId\":\"%s\",\"clientId\":\"%s\",\"professionalId\":\"%s\",\"offerTitle\":\"%s\",\"amount\":%s}",
-                    rk, b.getId(), b.getClientId(), b.getProfessionalId(), esc(b.getOfferTitle()), b.getAmount());
+            String payload = String.format("{\"event\":\"%s\",\"bookingId\":\"%s\",\"clientId\":\"%s\",\"professionalId\":\"%s\",\"offerTitle\":\"%s\",\"amount\":%s,\"slotId\":\"%s\"}",
+                    rk, b.getId(), b.getClientId(), b.getProfessionalId(), esc(b.getOfferTitle()), b.getAmount(), b.getSlotId() == null ? "" : b.getSlotId());
             rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, rk, payload);
         } catch (Exception ex) {
             log.warn("RabbitMQ {} publish skipped: {}", rk, ex.getMessage());
@@ -166,7 +165,7 @@ public class BookingService {
     }
 
     private Booking find(UUID id) {
-        return bookingRepository.findById(id).orElseThrow(() -> new NotFoundException("Reservation introuvable : " + id));
+        return bookingRepository.findById(id).orElseThrow(() -> new NotFoundException("Réservation introuvable : " + id));
     }
 
     private void recordHistory(Booking b, BookingStatus oldS, BookingStatus newS, String by, String reason) {

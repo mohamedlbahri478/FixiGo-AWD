@@ -8,6 +8,6 @@ import org.springframework.context.annotation.Configuration;
 @OpenAPIDefinition(info = @Info(
         title = "FixiGo - Payment Service API",
         version = "1.0",
-        description = "Microservice Paiements (MS4) : paiements simules, factures PDF, remboursements, statistiques. Auteur : Bahri Mohamed"))
+        description = "Microservice Paiements (MS4) : paiements simulés, factures PDF, remboursements, statistiques. Auteur : Bahri Mohamed"))
 public class OpenApiConfig {
 }

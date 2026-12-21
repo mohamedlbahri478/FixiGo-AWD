@@ -78,45 +78,45 @@ public class NotificationEventListener {
 
     static String clientTitle(String ev) {
         return switch (ev) {
-            case "booking.created" -> "Reservation creee";
-            case "booking.accepted" -> "Reservation acceptee";
-            case "booking.completed" -> "Intervention terminee";
-            case "booking.cancelled" -> "Reservation annulee";
-            case "payment.completed" -> "Paiement confirme";
-            case "payment.refunded" -> "Remboursement effectue";
+            case "booking.created" -> "Réservation créée";
+            case "booking.accepted" -> "Réservation acceptée";
+            case "booking.completed" -> "Intervention terminée";
+            case "booking.cancelled" -> "Réservation annulée";
+            case "payment.completed" -> "Paiement confirmé";
+            case "payment.refunded" -> "Remboursement effectué";
             default -> "Evenement FixiGo : " + ev;
         };
     }
 
     static String clientMessage(String ev, String ref, String svc, String money) {
         return switch (ev) {
-            case "booking.created" -> "Votre reservation " + ref + svc + " a ete enregistree" + money + ".";
-            case "booking.accepted" -> "Votre reservation " + ref + svc + " a ete acceptee par l'artisan.";
-            case "booking.completed" -> "L'intervention de votre reservation " + ref + svc + " est terminee. Vous pouvez la payer.";
-            case "booking.cancelled" -> "Votre reservation " + ref + svc + " a ete annulee.";
-            case "payment.completed" -> "Votre paiement pour la reservation " + ref + money + " a ete confirme. Votre facture PDF est disponible.";
-            case "payment.refunded" -> "Un remboursement" + money + " a ete effectue pour la reservation " + ref + ".";
-            default -> "Mise a jour de votre " + ref + ".";
+            case "booking.created" -> "Votre réservation " + ref + svc + " a été enregistrée" + money + ".";
+            case "booking.accepted" -> "Votre réservation " + ref + svc + " a été acceptée par l'artisan.";
+            case "booking.completed" -> "L'intervention de votre réservation " + ref + svc + " est terminée. Vous pouvez la payer.";
+            case "booking.cancelled" -> "Votre réservation " + ref + svc + " a été annulée.";
+            case "payment.completed" -> "Votre paiement pour la réservation " + ref + money + " a été confirmé. Votre facture PDF est disponible.";
+            case "payment.refunded" -> "Un remboursement" + money + " a été effectué pour la réservation " + ref + ".";
+            default -> "Mise à jour de votre " + ref + ".";
         };
     }
 
     static String artisanTitle(String ev) {
         return switch (ev) {
             case "booking.created" -> "Nouvelle demande d'intervention";
-            case "booking.accepted" -> "Intervention acceptee";
-            case "booking.completed" -> "Intervention terminee";
-            case "booking.cancelled" -> "Reservation annulee par le client";
+            case "booking.accepted" -> "Intervention acceptée";
+            case "booking.completed" -> "Intervention terminée";
+            case "booking.cancelled" -> "Réservation annulée par le client";
             default -> "Evenement FixiGo : " + ev;
         };
     }
 
     static String artisanMessage(String ev, String ref, String svc, String money, String client) {
         return switch (ev) {
-            case "booking.created" -> "Le client " + client + " a reserve votre service" + svc + " (" + ref + ")" + money + ".";
-            case "booking.accepted" -> "Vous avez accepte l'intervention " + ref + svc + " du client " + client + ".";
-            case "booking.completed" -> "L'intervention " + ref + svc + " du client " + client + " est terminee" + money + ".";
-            case "booking.cancelled" -> "Le client " + client + " a annule la reservation " + ref + svc + ".";
-            default -> "Mise a jour de l'intervention " + ref + ".";
+            case "booking.created" -> "Le client " + client + " a réservé votre service" + svc + " (" + ref + ")" + money + ".";
+            case "booking.accepted" -> "Vous avez accepté l'intervention " + ref + svc + " du client " + client + ".";
+            case "booking.completed" -> "L'intervention " + ref + svc + " du client " + client + " est terminée" + money + ".";
+            case "booking.cancelled" -> "Le client " + client + " a annulé la réservation " + ref + svc + ".";
+            default -> "Mise à jour de l'intervention " + ref + ".";
         };
     }
 
