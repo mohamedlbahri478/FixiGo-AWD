@@ -1,0 +1,32 @@
+# Build
+target/
+build/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+
+# Node
+node_modules/
+dist/
+npm-debug.log*
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.local
+application-local.properties
+.local_secrets.json
+
+# OS / logs
+.DS_Store
+Thumbs.db
+*.log
