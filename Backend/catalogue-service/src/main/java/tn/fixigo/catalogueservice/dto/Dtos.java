@@ -17,11 +17,12 @@ public final class Dtos {
             String status,
             String phone,
             @Email String email,
-            String bio) {}
+            String bio,
+            String username) {}
 
-    public record ProfessionalResponse(UUID id, String name, String city, String status, String phone, String email, String bio) {
+    public record ProfessionalResponse(UUID id, String name, String city, String status, String phone, String email, String bio, String username) {
         public static ProfessionalResponse from(Professional p) {
-            return new ProfessionalResponse(p.getId(), p.getName(), p.getCity(), p.getStatus(), p.getPhone(), p.getEmail(), p.getBio());
+            return new ProfessionalResponse(p.getId(), p.getName(), p.getCity(), p.getStatus(), p.getPhone(), p.getEmail(), p.getBio(), p.getUsername());
         }
     }
 

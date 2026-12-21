@@ -25,6 +25,10 @@ public class GlobalExceptionHandler {
         public ConflictException(String m) { super(m); }
     }
 
+    public static class ForbiddenException extends RuntimeException {
+        public ForbiddenException(String m) { super(m); }
+    }
+
     private ResponseEntity<Map<String, Object>> body(HttpStatus status, String message) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("timestamp", LocalDateTime.now().toString());
@@ -33,6 +37,9 @@ public class GlobalExceptionHandler {
         m.put("message", message);
         return ResponseEntity.status(status).body(m);
     }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<Map<String, Object>> forbidden(ForbiddenException e) { return body(HttpStatus.FORBIDDEN, e.getMessage()); }
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<Map<String, Object>> nf(NotFoundException e) { return body(HttpStatus.NOT_FOUND, e.getMessage()); }

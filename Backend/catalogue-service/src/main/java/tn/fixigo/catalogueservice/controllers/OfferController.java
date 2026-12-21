@@ -8,13 +8,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import tn.fixigo.catalogueservice.dto.Dtos.*;
+import tn.fixigo.catalogueservice.entities.Professional;
 import tn.fixigo.catalogueservice.entities.ServiceOffer;
 import tn.fixigo.catalogueservice.exceptions.GlobalExceptionHandler.NotFoundException;
 import tn.fixigo.catalogueservice.repositories.CategoryRepository;
 import tn.fixigo.catalogueservice.repositories.ProfessionalRepository;
 import tn.fixigo.catalogueservice.repositories.ServiceOfferRepository;
+import tn.fixigo.catalogueservice.services.ArtisanIdentity;
 
 import java.math.BigDecimal;
 import java.net.URI;
@@ -31,6 +34,7 @@ public class OfferController {
     private final ServiceOfferRepository repo;
     private final ProfessionalRepository professionals;
     private final CategoryRepository categories;
+    private final ArtisanIdentity identity;
 
     @GetMapping
     @Operation(summary = "Rechercher / filtrer les offres (q, categoryId, city, minPrice, maxPrice, professionalId)")
@@ -62,6 +66,16 @@ public class OfferController {
         return repo.findAll(spec).stream().map(OfferResponse::from).toList();
     }
 
+    @GetMapping("/mine")
+    @Operation(summary = "Mes offres : offres de l'artisan connecte (identifie par le JWT Keycloak) ; ADMIN : toutes les offres")
+    public List<OfferResponse> mine(Authentication auth) {
+        if (identity.isAdmin(auth)) {
+            return repo.findAll().stream().map(OfferResponse::from).toList();
+        }
+        Professional me = identity.requireProfessional(auth);
+        return repo.findByProfessionalId(me.getId()).stream().map(OfferResponse::from).toList();
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Consulter une offre (utilise par booking-service)")
     public OfferResponse get(@PathVariable UUID id) {
@@ -69,7 +83,9 @@ public class OfferController {
     }
 
     @PostMapping
-    public ResponseEntity<OfferResponse> create(@Valid @RequestBody OfferRequest r) {
+    @Operation(summary = "Creer une offre (ARTISAN : uniquement pour son propre profil ; ADMIN : pour tout artisan)")
+    public ResponseEntity<OfferResponse> create(@Valid @RequestBody OfferRequest r, Authentication auth) {
+        identity.checkOwnership(auth, r.professionalId(), "creer");
         ServiceOffer o = new ServiceOffer();
         apply(o, r);
         o = repo.save(o);
@@ -77,16 +93,22 @@ public class OfferController {
     }
 
     @PutMapping("/{id}")
-    public OfferResponse update(@PathVariable UUID id, @Valid @RequestBody OfferRequest r) {
+    @Operation(summary = "Modifier une offre (ARTISAN : uniquement ses propres offres, 403 sinon)")
+    public OfferResponse update(@PathVariable UUID id, @Valid @RequestBody OfferRequest r, Authentication auth) {
         ServiceOffer o = find(id);
+        identity.checkOwnership(auth, o.getProfessional().getId(), "modifier");
+        identity.checkOwnership(auth, r.professionalId(), "modifier");
         apply(o, r);
         return OfferResponse.from(repo.save(o));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) {
-        repo.delete(find(id));
+    @Operation(summary = "Supprimer une offre (ARTISAN : uniquement ses propres offres, 403 sinon)")
+    public void delete(@PathVariable UUID id, Authentication auth) {
+        ServiceOffer o = find(id);
+        identity.checkOwnership(auth, o.getProfessional().getId(), "supprimer");
+        repo.delete(o);
     }
 
     private void apply(ServiceOffer o, OfferRequest r) {

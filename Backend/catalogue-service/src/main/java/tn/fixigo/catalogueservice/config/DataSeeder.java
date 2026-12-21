@@ -22,7 +22,11 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (categories.count() > 0) return;
+        if (categories.count() == 0) seed();
+        linkKeycloakAccounts();
+    }
+
+    private void seed() {
         Category plomb = categories.save(Category.builder().name("Plomberie").description("Fuites, installations sanitaires").build());
         Category elec = categories.save(Category.builder().name("Electricite").description("Depannage et installation electrique").build());
         Category menage = categories.save(Category.builder().name("Menage").description("Nettoyage a domicile").build());
@@ -39,6 +43,17 @@ public class DataSeeder implements CommandLineRunner {
         offers.save(offer("Installation tableau electrique", "250.00", 300, p2, elec));
         offers.save(offer("Menage complet appartement", "35.00", 120, p3, menage));
         offers.save(offer("Entretien climatiseur", "50.00", 90, p4, clim));
+    }
+
+    /** Lie le compte Keycloak artisan1 (email artisan1@fixigo.tn) a son profil Professional. */
+    private void linkKeycloakAccounts() {
+        professionals.findAll().forEach(p -> {
+            if ("Karim Plombier".equals(p.getName()) && (p.getUsername() == null || p.getUsername().isBlank())) {
+                p.setUsername("artisan1");
+                if (p.getEmail() == null) p.setEmail("artisan1@fixigo.tn");
+                professionals.save(p);
+            }
+        });
     }
 
     private ServiceOffer offer(String title, String price, int minutes, Professional p, Category c) {

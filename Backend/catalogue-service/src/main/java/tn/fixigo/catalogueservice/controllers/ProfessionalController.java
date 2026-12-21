@@ -6,7 +6,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import tn.fixigo.catalogueservice.services.ArtisanIdentity;
 import tn.fixigo.catalogueservice.dto.Dtos.*;
 import tn.fixigo.catalogueservice.entities.Professional;
 import tn.fixigo.catalogueservice.exceptions.GlobalExceptionHandler.NotFoundException;
@@ -23,6 +25,7 @@ import java.util.UUID;
 public class ProfessionalController {
 
     private final ProfessionalRepository repo;
+    private final ArtisanIdentity identity;
 
     @GetMapping
     @Operation(summary = "Lister les professionnels (filtres city, status)")
@@ -33,6 +36,12 @@ public class ProfessionalController {
         else if (status != null) l = repo.findByStatus(status.toUpperCase());
         else l = repo.findAll();
         return l.stream().map(ProfessionalResponse::from).toList();
+    }
+
+    @GetMapping("/me")
+    @Operation(summary = "Profil Professional de l'artisan connecte (derive du JWT Keycloak)")
+    public ProfessionalResponse me(Authentication auth) {
+        return ProfessionalResponse.from(identity.requireProfessional(auth));
     }
 
     @GetMapping("/{id}")

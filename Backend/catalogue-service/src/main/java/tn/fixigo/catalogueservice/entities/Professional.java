@@ -23,6 +23,10 @@ public class Professional {
 
     private String phone;
     private String email;
+
+    /** Nom d'utilisateur Keycloak (preferred_username) lie a cet artisan, ex. artisan1 */
+    @Column(unique = true, length = 100)
+    private String username;
     @Column(length = 1000)
     private String bio;
 }

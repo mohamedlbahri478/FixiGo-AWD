@@ -82,6 +82,8 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx256m -Xms128m"
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      KEYCLOAK_ISSUER_URI: http://localhost:8181/realms/FixiGo
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/FixiGo/protocol/openid-connect/certs
     depends_on:
       - eureka-server
     restart: unless-stopped

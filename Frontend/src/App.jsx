@@ -13,7 +13,7 @@ function RequireRole({ user, roles, children }) {
     return (
       <div className="forbidden-box">
         <h2>Authentification requise (401)</h2>
-        <p>Connectez-vous via Keycloak pour acceder a cet espace ({roles.join(' / ')}).</p>
+        <p>Connectez-vous via Keycloak pour accéder à cet espace ({roles.join(' / ')}).</p>
         <button className="btn" onClick={() => startKeycloakLogin()}>Se connecter avec Keycloak</button>
       </div>
     )
@@ -21,7 +21,7 @@ function RequireRole({ user, roles, children }) {
   if (!hasRole(user, roles)) {
     return (
       <div className="forbidden-box">
-        <h2>403 — Acces refuse</h2>
+        <h2>403 — Accès refusé</h2>
         <p>
           Votre compte <b>{user.username}</b> ({user.roles.join(', ')}) n&apos;a pas le role requis :{' '}
           <b>{roles.join(' ou ')}</b>.
@@ -47,7 +47,7 @@ function AuthBar({ user, onAuth }) {
           <span className="badge" style={{ background: 'rgba(6,182,212,0.25)', color: '#67E8F9' }}>
             {user.username} — {user.roles.join(', ')}
           </span>
-          <button className="btn sm outline" onClick={() => logoutKeycloakRedirect()}>Deconnexion Keycloak</button>
+          <button className="btn sm outline" onClick={() => logoutKeycloakRedirect()}>Déconnexion Keycloak</button>
         </>
       ) : (
         <>
@@ -72,7 +72,7 @@ function ClientHome({ user }) {
   const [catId, setCatId] = useState('')
   const [bookingOffer, setBookingOffer] = useState(null)
   const [address, setAddress] = useState('Tunis, Centre Ville')
-  const [notes, setNotes] = useState('Intervention rapide souhaite')
+  const [notes, setNotes] = useState('Intervention rapide souhaitée')
   const [msg, setMsg] = useState(null)
   const navigate = useNavigate()
 
@@ -94,7 +94,7 @@ function ClientHome({ user }) {
 
   const confirmBooking = async (e) => {
     e.preventDefault()
-    if (!user) return setMsg({ err: true, text: 'Connectez-vous via Keycloak pour reserver.' })
+    if (!user) return setMsg({ err: true, text: 'Connectez-vous via Keycloak pour réserver.' })
     try {
       const { data } = await api.post('/api/bookings', {
         clientId: user.username,
@@ -102,7 +102,7 @@ function ClientHome({ user }) {
         address,
         notes
       })
-      setMsg({ err: false, text: `Reservation creee (#${data.id.slice(0, 8)}) — ${bookingOffer.title} (${data.amount} DT)` })
+      setMsg({ err: false, text: `Réservation créée (#${data.id.slice(0, 8)}) — ${bookingOffer.title} (${data.amount} DT)` })
       setBookingOffer(null)
     } catch (err) {
       setMsg({ err: true, text: err.response?.data?.message || err.message })
@@ -114,18 +114,18 @@ function ClientHome({ user }) {
       <div className="hero">
         <div>
           <h1>FixiGo — Vos artisans de confiance en Tunisie</h1>
-          <p>Catalogue de services, reservations temps reel, paiements securises, factures PDF, avis verifies et notifications RabbitMQ — propulse par Spring Cloud &amp; Keycloak.</p>
+          <p>Catalogue de services, réservations temps réel, paiements sécurisés, factures PDF, avis vérifiés et notifications RabbitMQ — propulsé par Spring Cloud &amp; Keycloak.</p>
         </div>
         <div className="row">
           <input placeholder="Rechercher un service..." value={q} onChange={(e) => setQ(e.target.value)} style={{ minWidth: 220 }} />
           <input placeholder="Ville (ex: Tunis, Ariana)" value={city} onChange={(e) => setCity(e.target.value)} />
           <select value={catId} onChange={(e) => setCatId(e.target.value)}>
-            <option value="">Toutes categories</option>
+            <option value="">Toutes catégories</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <button className="btn" onClick={load}>Filtrer</button>
           {user && hasRole(user, ['CLIENT', 'ADMIN']) && (
-            <button className="btn outline" onClick={() => navigate('/client')}>Mes reservations</button>
+            <button className="btn outline" onClick={() => navigate('/client')}>Mes réservations</button>
           )}
         </div>
       </div>
@@ -134,12 +134,12 @@ function ClientHome({ user }) {
 
       {bookingOffer && (
         <div className="card section-gap" style={{ border: '2px solid var(--turq)' }}>
-          <h3>Confirmer la reservation : {bookingOffer.title} ({bookingOffer.price} DT)</h3>
+          <h3>Confirmer la réservation : {bookingOffer.title} ({bookingOffer.price} DT)</h3>
           <form onSubmit={confirmBooking} className="form-grid">
             <input required placeholder="Adresse d'intervention" value={address} onChange={(e) => setAddress(e.target.value)} />
             <input placeholder="Notes pour l'artisan" value={notes} onChange={(e) => setNotes(e.target.value)} />
             <div className="row">
-              <button className="btn" type="submit">Confirmer la reservation</button>
+              <button className="btn" type="submit">Confirmer la réservation</button>
               <button className="btn outline" type="button" onClick={() => setBookingOffer(null)}>Annuler</button>
             </div>
           </form>
@@ -168,7 +168,7 @@ function ClientHome({ user }) {
               <div className="row between">
                 <span className="price">{o.price} DT</span>
                 <button className="btn sm" onClick={() => user ? setBookingOffer(o) : startKeycloakLogin()}>
-                  Reserver
+                  Réserver
                 </button>
               </div>
             </div>
@@ -189,18 +189,21 @@ function ClientSpace({ user }) {
   const [complaintTarget, setComplaintTarget] = useState(null)
   const [subject, setSubject] = useState('')
   const [description, setDescription] = useState('')
+  const [notifs, setNotifs] = useState([])
   const [msg, setMsg] = useState(null)
 
   const load = async () => {
     try {
-      const [b, p, r] = await Promise.all([
+      const [b, p, r, n] = await Promise.all([
         api.get('/api/bookings'),
         api.get('/api/payments'),
-        api.get('/api/reviews')
+        api.get('/api/reviews'),
+        api.get('/api/notifications', { params: { recipientId: user.username } })
       ])
       setBookings(b.data)
       setPayments(p.data)
       setReviews(r.data)
+      setNotifs(n.data)
     } catch (e) {
       setMsg({ err: true, text: 'Erreur API : ' + (e.response?.status || e.message) })
     }
@@ -214,7 +217,7 @@ function ClientSpace({ user }) {
         paymentMethod: 'CARD_SIMULATED',
         amount: b.amount
       })
-      setMsg({ err: false, text: `Paiement valide ! Facture ${data.invoiceNumber} generee.` })
+      setMsg({ err: false, text: `Paiement valide ! Facture ${data.invoiceNumber} générée.` })
       load()
     } catch (e) { setMsg({ err: true, text: e.response?.data?.message || e.message }) }
   }
@@ -224,7 +227,39 @@ function ClientSpace({ user }) {
       const res = await api.get(`/api/invoices/${invoiceId}/pdf`, { responseType: 'blob' })
       const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
       window.open(url, '_blank')
-    } catch (e) { setMsg({ err: true, text: 'Erreur telechargement PDF: ' + e.message }) }
+    } catch (e) { setMsg({ err: true, text: 'Erreur téléchargement PDF: ' + e.message }) }
+  }
+
+  const cancelBooking = async (b) => {
+    if (!window.confirm('Annuler la réservation « ' + b.offerTitle + ' » ?')) return
+    try {
+      const { data } = await api.patch('/api/bookings/' + b.id + '/cancel', { changedBy: user.username, reason: 'Annulation par le client' })
+      setMsg({ err: false, text: 'Réservation « ' + b.offerTitle + ' » annulée (statut : ' + data.status + ').' })
+      load()
+    } catch (e) { setMsg({ err: true, text: e.response?.data?.message || e.message }) }
+  }
+
+  const markRead = async (id) => {
+    try { await api.patch('/api/notifications/' + id + '/read'); load() } catch (e) { setMsg({ err: true, text: e.message }) }
+  }
+
+  const notifLabel = (type) => ({
+    BOOKING_CREATED: 'Réservation créée',
+    BOOKING_ACCEPTED: 'Réservation acceptée',
+    BOOKING_COMPLETED: 'Intervention terminée',
+    BOOKING_CANCELLED: 'Réservation annulée',
+    PAYMENT_COMPLETED: 'Paiement confirmé',
+    PAYMENT_REFUNDED: 'Remboursement effectué'
+  }[type] || type)
+
+  const notifText = (n) => {
+    try {
+      const p = JSON.parse(n.message)
+      const parts = []
+      if (p.bookingId) parts.push('réservation #' + String(p.bookingId).slice(0, 8))
+      if (p.amount != null) parts.push(p.amount + ' DT')
+      return parts.join(' — ') || n.message
+    } catch { return n.message }
   }
 
   const submitReview = async (e) => {
@@ -236,7 +271,7 @@ function ClientSpace({ user }) {
         rating: Number(rating),
         comment
       })
-      setMsg({ err: false, text: 'Avis publie avec succes !' })
+      setMsg({ err: false, text: 'Avis publié avec succès !' })
       setReviewTarget(null)
       load()
     } catch (err) { setMsg({ err: true, text: err.response?.data?.message || err.message }) }
@@ -251,7 +286,7 @@ function ClientSpace({ user }) {
         subject,
         description
       })
-      setMsg({ err: false, text: 'Reclamation envoyee a l administration.' })
+      setMsg({ err: false, text: 'Réclamation envoyée à l\'administration.' })
       setComplaintTarget(null); setSubject(''); setDescription('')
     } catch (err) { setMsg({ err: true, text: err.response?.data?.message || err.message }) }
   }
@@ -261,9 +296,9 @@ function ClientSpace({ user }) {
       {msg && <div className={`alert ${msg.err ? 'err' : ''}`}>{msg.text}</div>}
 
       <div className="stat-grid">
-        <div className="stat-card"><div className="label">Reservations</div><div className="val">{bookings.length}</div></div>
+        <div className="stat-card"><div className="label">Réservations</div><div className="val">{bookings.length}</div></div>
         <div className="stat-card"><div className="label">Paiements</div><div className="val">{payments.length}</div></div>
-        <div className="stat-card"><div className="label">Avis publies</div><div className="val">{reviews.length}</div></div>
+        <div className="stat-card"><div className="label">Avis publiés</div><div className="val">{reviews.length}</div></div>
       </div>
 
       {reviewTarget && (
@@ -271,7 +306,7 @@ function ClientSpace({ user }) {
           <h3>Laisser un avis pour : {reviewTarget.offerTitle}</h3>
           <form onSubmit={submitReview} className="form-grid">
             <select value={rating} onChange={(e) => setRating(e.target.value)}>
-              {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} / 5 etoiles</option>)}
+              {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} / 5 étoiles</option>)}
             </select>
             <input required placeholder="Votre commentaire" value={comment} onChange={(e) => setComment(e.target.value)} />
             <div className="row">
@@ -284,10 +319,10 @@ function ClientSpace({ user }) {
 
       {complaintTarget && (
         <div className="card section-gap" style={{ border: '2px solid var(--warn)' }}>
-          <h3>Deposer une reclamation : {complaintTarget.offerTitle}</h3>
+          <h3>Déposer une réclamation : {complaintTarget.offerTitle}</h3>
           <form onSubmit={submitComplaint} className="form-grid">
             <input required placeholder="Sujet" value={subject} onChange={(e) => setSubject(e.target.value)} />
-            <input required placeholder="Description detaillee" value={description} onChange={(e) => setDescription(e.target.value)} />
+            <input required placeholder="Description détaillée" value={description} onChange={(e) => setDescription(e.target.value)} />
             <div className="row">
               <button className="btn" type="submit">Envoyer</button>
               <button className="btn outline" type="button" onClick={() => setComplaintTarget(null)}>Annuler</button>
@@ -297,9 +332,9 @@ function ClientSpace({ user }) {
       )}
 
       <div className="card section-gap">
-        <h3>Mes Reservations ({bookings.length})</h3>
+        <h3>Mes Réservations ({bookings.length})</h3>
         <table>
-          <thead><tr><th>Service</th><th>Adresse</th><th>Montant</th><th>Statut</th><th>Paye</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Service</th><th>Adresse</th><th>Montant</th><th>Statut</th><th>Payé</th><th>Actions</th></tr></thead>
           <tbody>
             {bookings.slice(0, 15).map((b) => (
               <tr key={b.id}>
@@ -315,12 +350,29 @@ function ClientSpace({ user }) {
                   {b.status === 'COMPLETED' && (
                     <button className="btn sm navy" onClick={() => setReviewTarget(b)}>Avis ★</button>
                   )}
-                  <button className="btn sm outline" onClick={() => setComplaintTarget(b)}>Reclamer</button>
+                  {(b.status === 'PENDING' || b.status === 'ACCEPTED') && (
+                    <button className="btn sm danger" onClick={() => cancelBooking(b)}>Annuler la réservation</button>
+                  )}
+                  <button className="btn sm outline" onClick={() => setComplaintTarget(b)}>Réclamer</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="card section-gap">
+        <h3>Mes Notifications ({notifs.length}) — {notifs.filter((n) => !n.read).length} non lue(s)</h3>
+        {notifs.length === 0 ? <p style={{ color: '#64748B' }}>Aucune notification pour le moment.</p> : notifs.slice(0, 10).map((n) => (
+          <div key={n.id} className="row between" style={{ padding: '8px 0', borderBottom: '1px solid #E2E8F0' }}>
+            <div>
+              <span className={'badge ' + (n.read ? '' : 'navy')}>{notifLabel(n.type)}</span>{' '}
+              <span style={{ fontSize: '0.86rem', color: '#475569' }}>{notifText(n)}</span>
+              {n.createdAt && <span style={{ fontSize: '0.78rem', color: '#94A3B8', marginLeft: 8 }}>{new Date(n.createdAt).toLocaleString('fr-FR')}</span>}
+            </div>
+            {!n.read && <button className="btn sm outline" onClick={() => markRead(n.id)}>Marquer comme lue</button>}
+          </div>
+        ))}
       </div>
 
       <div className="grid-2">
@@ -365,7 +417,9 @@ function ArtisanSpace({ user }) {
   const [categories, setCategories] = useState([])
   const [slots, setSlots] = useState([])
   const [notifs, setNotifs] = useState([])
+  const [me, setMe] = useState(null)
   const [msg, setMsg] = useState(null)
+  const isAdmin = hasRole(user, ['ADMIN'])
 
   // New offer form
   const [title, setTitle] = useState('')
@@ -381,9 +435,10 @@ function ArtisanSpace({ user }) {
 
   const load = async () => {
     try {
+      // /api/offers/mine : le backend filtre par l'artisan identifié dans le JWT (ADMIN : toutes les offres)
       const [b, o, pr, ca, s, n] = await Promise.all([
         api.get('/api/bookings'),
-        api.get('/api/offers'),
+        api.get('/api/offers/mine'),
         api.get('/api/professionals'),
         api.get('/api/categories'),
         api.get('/api/slots'),
@@ -391,16 +446,22 @@ function ArtisanSpace({ user }) {
       ])
       setBookings(b.data); setOffers(o.data); setProfessionals(pr.data); setCategories(ca.data)
       setSlots(s.data); setNotifs(n.data)
-      if (!proId && pr.data.length) setProId(pr.data[0].id)
+      if (!isAdmin) {
+        try {
+          const mine = await api.get('/api/professionals/me')
+          setMe(mine.data)
+          setProId(mine.data.id)
+        } catch (e) { setMe(null); setMsg({ err: true, text: e.response?.data?.message || 'Profil artisan introuvable pour ce compte.' }) }
+      } else if (!proId && pr.data.length) setProId(pr.data[0].id)
       if (!catId && ca.data.length) setCatId(ca.data[0].id)
-    } catch (e) { setMsg({ err: true, text: e.response?.status === 403 ? 'Acces 403 reserve aux artisans/admins.' : e.message }) }
+    } catch (e) { setMsg({ err: true, text: e.response?.status === 403 ? 'Accès 403 réservé aux artisans/admins.' : e.message }) }
   }
   useEffect(() => { load() }, [user])
 
   const transition = async (id, action) => {
     try {
       await api.patch(`/api/bookings/${id}/${action}`, { changedBy: user.username })
-      setMsg({ err: false, text: `Intervention ${action === 'accept' ? 'acceptee' : 'terminee'} !` })
+      setMsg({ err: false, text: `Intervention ${action === 'accept' ? 'acceptée' : 'terminée'} !` })
       load()
     } catch (e) { setMsg({ err: true, text: e.response?.data?.message || `Erreur ${e.response?.status}` }) }
   }
@@ -412,15 +473,24 @@ function ArtisanSpace({ user }) {
         title,
         price: Number(price),
         durationMinutes: Number(duration),
-        description: 'Prestation ajoutee par ' + user.username,
+        description: 'Prestation ajoutée par ' + user.username,
         professionalId: proId,
         categoryId: catId,
         active: true
       })
-      setMsg({ err: false, text: `Offre "${title}" creee !` })
+      setMsg({ err: false, text: `Offre "${title}" créée !` })
       setTitle('')
       load()
     } catch (err) { setMsg({ err: true, text: err.response?.data?.message || err.message }) }
+  }
+
+  const deleteOffer = async (o) => {
+    if (!window.confirm('Supprimer l\'offre « ' + o.title + ' » ?')) return
+    try {
+      await api.delete('/api/offers/' + o.id)
+      setMsg({ err: false, text: 'Offre « ' + o.title + ' » supprimée.' })
+      load()
+    } catch (err) { setMsg({ err: true, text: err.response?.status === 403 ? 'Accès refusé (403) : cette offre appartient à un autre artisan.' : (err.response?.data?.message || err.message) }) }
   }
 
   const createSlot = async (e) => {
@@ -432,7 +502,7 @@ function ArtisanSpace({ user }) {
         startTime: slotStart,
         endTime: slotEnd
       })
-      setMsg({ err: false, text: `Creneau ${slotDate} (${slotStart}-${slotEnd}) ajoute !` })
+      setMsg({ err: false, text: `Créneau ${slotDate} (${slotStart}-${slotEnd}) ajouté !` })
       load()
     } catch (err) { setMsg({ err: true, text: err.response?.data?.message || err.message }) }
   }
@@ -455,7 +525,7 @@ function ArtisanSpace({ user }) {
 
       <div className="stat-grid">
         <div className="stat-card"><div className="label">Interventions</div><div className="val">{bookings.length}</div></div>
-        <div className="stat-card"><div className="label">Terminees</div><div className="val">{completed.length}</div></div>
+        <div className="stat-card"><div className="label">Terminées</div><div className="val">{completed.length}</div></div>
         <div className="stat-card"><div className="label">Revenus encaisses</div><div className="val">{revenue.toFixed(2)} DT</div></div>
         <div className="stat-card"><div className="label">Notifications</div><div className="val">{notifs.filter((n) => !n.read).length}</div></div>
       </div>
@@ -483,23 +553,28 @@ function ArtisanSpace({ user }) {
       </div>
 
       <div className="card section-gap">
-        <h3>Mes Offres de Services ({offers.length})</h3>
+        <h3>Mes Offres de Services ({offers.length}){me && !isAdmin ? ' — ' + me.name : ''}{isAdmin ? ' — vue administrateur (tous les artisans)' : ''}</h3>
         <form onSubmit={createOffer} className="form-grid">
           <input required placeholder="Titre de la prestation" value={title} onChange={(e) => setTitle(e.target.value)} />
           <input required type="number" placeholder="Prix (DT)" value={price} onChange={(e) => setPrice(e.target.value)} />
-          <select value={proId} onChange={(e) => setProId(e.target.value)}>
-            {professionals.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.city})</option>)}
-          </select>
+          {isAdmin ? (
+            <select value={proId} onChange={(e) => setProId(e.target.value)}>
+              {professionals.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.city})</option>)}
+            </select>
+          ) : (
+            <input readOnly value={me ? me.name + ' (' + me.city + ')' : 'Profil artisan…'} title="Vos offres sont rattachées à votre profil artisan" />
+          )}
           <select value={catId} onChange={(e) => setCatId(e.target.value)}>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <button className="btn" type="submit">+ Ajouter une offre</button>
         </form>
         <table>
-          <thead><tr><th>Titre</th><th>Artisan</th><th>Categorie</th><th>Ville</th><th>Prix</th></tr></thead>
+          <thead><tr><th>Titre</th><th>Artisan</th><th>Catégorie</th><th>Ville</th><th>Prix</th><th>Actions</th></tr></thead>
           <tbody>
-            {offers.slice(0, 8).map((o) => (
-              <tr key={o.id}><td><b>{o.title}</b></td><td>{o.professionalName}</td><td>{o.categoryName}</td><td>{o.city}</td><td><b>{o.price} DT</b></td></tr>
+            {offers.map((o) => (
+              <tr key={o.id}><td><b>{o.title}</b></td><td>{o.professionalName}</td><td>{o.categoryName}</td><td>{o.city}</td><td><b>{o.price} DT</b></td>
+                <td><button className="btn sm danger" onClick={() => deleteOffer(o)}>Supprimer</button></td></tr>
             ))}
           </tbody>
         </table>
@@ -507,16 +582,16 @@ function ArtisanSpace({ user }) {
 
       <div className="grid-2">
         <div className="card">
-          <h3>Agenda &amp; Creneaux MongoDB ({slots.length})</h3>
+          <h3>Agenda &amp; Créneaux MongoDB ({slots.length})</h3>
           <form onSubmit={createSlot} className="form-grid">
             <input type="date" value={slotDate} onChange={(e) => setSlotDate(e.target.value)} />
             <input type="time" value={slotStart} onChange={(e) => setSlotStart(e.target.value)} />
             <input type="time" value={slotEnd} onChange={(e) => setSlotEnd(e.target.value)} />
-            <button className="btn sm" type="submit">+ Creneau</button>
+            <button className="btn sm" type="submit">+ Créneau</button>
           </form>
           {slots.slice(0, 8).map((s) => (
             <div key={s.id} className="row between" style={{ padding: '8px 0', borderBottom: '1px solid #E2E8F0' }}>
-              <div><b>{s.date}</b> ({s.startTime} - {s.endTime}) — <span className={`badge ${s.available ? 'ok' : 'warn'}`}>{s.available ? 'Disponible' : 'Bloque'}</span></div>
+              <div><b>{s.date}</b> ({s.startTime} - {s.endTime}) — <span className={`badge ${s.available ? 'ok' : 'warn'}`}>{s.available ? 'Disponible' : 'Bloqué'}</span></div>
               {s.available && <button className="btn sm outline" onClick={() => deleteSlot(s.id)}>Suppr.</button>}
             </div>
           ))}
@@ -556,14 +631,14 @@ function AdminSpace({ user }) {
         api.get('/api/professionals')
       ])
       setStats(st.data); setPayments(p.data); setComplaints(c.data); setProfessionals(pr.data)
-    } catch (e) { setMsg({ err: true, text: e.response?.status === 403 ? 'Acces 403 Forbidden : connectez-vous en ADMIN (admin1) !' : e.message }) }
+    } catch (e) { setMsg({ err: true, text: e.response?.status === 403 ? 'Accès 403 Forbidden : connectez-vous en ADMIN (admin1) !' : e.message }) }
   }
   useEffect(() => { load() }, [user])
 
   const refund = async (id) => {
     try {
       await api.post(`/api/payments/${id}/refunds`, { amount: Number(refundAmount) || 10, reason: 'Remboursement Admin FixiGo' })
-      setMsg({ err: false, text: `Remboursement de ${refundAmount} DT effectue !` })
+      setMsg({ err: false, text: `Remboursement de ${refundAmount} DT effectué !` })
       load()
     } catch (e) { setMsg({ err: true, text: e.response?.data?.message || e.message }) }
   }
@@ -571,15 +646,15 @@ function AdminSpace({ user }) {
   const approvePro = async (id) => {
     try {
       await api.patch(`/api/professionals/${id}/approve`)
-      setMsg({ err: false, text: 'Artisan approuve avec succes !' })
+      setMsg({ err: false, text: 'Artisan approuvé avec succès !' })
       load()
     } catch (e) { setMsg({ err: true, text: e.response?.data?.message || e.message }) }
   }
 
   const updateComplaint = async (id, status) => {
     try {
-      await api.patch(`/api/complaints/${id}/status`, { status, resolutionNote: 'Traite par ' + user.username })
-      setMsg({ err: false, text: `Reclamation mise a jour -> ${status}` })
+      await api.patch(`/api/complaints/${id}/status`, { status, resolutionNote: 'Traité par ' + user.username })
+      setMsg({ err: false, text: `Réclamation mise à jour -> ${status}` })
       load()
     } catch (e) { setMsg({ err: true, text: e.response?.data?.message || e.message }) }
   }
@@ -640,12 +715,12 @@ function AdminSpace({ user }) {
       </div>
 
       <div className="card">
-        <h3>Reclamations Clients ({complaints.length})</h3>
+        <h3>Réclamations Clients ({complaints.length})</h3>
         <table>
           <thead><tr><th>Sujet</th><th>Client</th><th>Statut</th><th>Resolution</th><th>Actions</th></tr></thead>
           <tbody>
             {complaints.length === 0 ? (
-              <tr><td colSpan={5} style={{ color: '#64748B' }}>Aucune reclamation enregistree.</td></tr>
+              <tr><td colSpan={5} style={{ color: '#64748B' }}>Aucune réclamation enregistrée.</td></tr>
             ) : complaints.map((c) => (
               <tr key={c.id}>
                 <td><b>{c.subject}</b></td>
@@ -675,7 +750,7 @@ export default function App() {
       .then((u) => {
         if (u) {
           setUser(u)
-          setAuthMsg(`Connecte via Keycloak OIDC (PKCE) : ${u.username} (${u.roles.join(', ')})`)
+          setAuthMsg(`Connecté via Keycloak OIDC (PKCE) : ${u.username} (${u.roles.join(', ')})`)
         }
       })
       .catch((e) => setAuthMsg('Erreur callback Keycloak : ' + e.message))
